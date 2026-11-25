@@ -24,7 +24,8 @@ from fastapi import WebSocket
 from google.genai import types
 
 from . import config, systems
-from .prompts import SYSTEM_INSTRUCTION
+from . import hospital
+from .prompts import HOSPITAL_SYSTEM_INSTRUCTION, SYSTEM_INSTRUCTION
 from .tools import FUNCTION_DECLARATIONS, ToolContext, run_tool
 
 log = logging.getLogger("saathi.live")
@@ -71,6 +72,7 @@ class LiveBridge:
         self.session_id = session_id
         self.opts = opts
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=400)
+        self.hospital_mode = opts.get("domain") == "hospital"
         self.ctx = ToolContext(session_id=session_id, emit=self.emit)
         self.resume_handle: str | None = None
         self.closed = False
@@ -124,8 +126,9 @@ class LiveBridge:
             speech_config=types.SpeechConfig(
                 voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.opts.get("voice") or config.VOICE_NAME))
             ),
-            system_instruction=SYSTEM_INSTRUCTION + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else ""),
-            tools=[types.Tool(function_declarations=FUNCTION_DECLARATIONS)],
+            system_instruction=(HOSPITAL_SYSTEM_INSTRUCTION if self.hospital_mode else SYSTEM_INSTRUCTION)
+            + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else ""),
+            tools=[types.Tool(function_declarations=hospital.DECLARATIONS if self.hospital_mode else FUNCTION_DECLARATIONS)],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),
             realtime_input_config=types.RealtimeInputConfig(automatic_activity_detection=vad),
@@ -147,7 +150,8 @@ class LiveBridge:
                     self.session, attempts = session, 0
                     await self.emit({"type": "status", "state": "live", "model": config.LIVE_MODEL, "resumed": not first})
                     if first:
-                        await session.send_realtime_input(text="(Session started on the shop floor. Greet the user in one short sentence.)")
+                        await session.send_realtime_input(text="(Session started at the hospital help desk. Greet the user in one short sentence.)" if self.hospital_mode
+                                                          else "(Session started on the shop floor. Greet the user in one short sentence.)")
                         first = False
                     up = asyncio.create_task(self._uplink(session))
                     try:

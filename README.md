@@ -9,6 +9,8 @@ A technician standing at a machine asks a question in Hindi, Hinglish, Tamil, Ta
 
 See [SUBMISSION.md](SUBMISSION.md) for the problem framing, action path, metrics and unit economics.
 
+This repository also contains a separate **synthetic hospital dataset**: 10,000 patients with 20 years of interconnected records, for testing a medical-record chatbot. See [data/README.md](data/README.md).
+
 ## Run it
 
 Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Chrome or Edge, and headphones (recommended for clean barge-in).
@@ -50,6 +52,12 @@ curl -X POST localhost:8000/api/reset     # reset the mock CMMS and stores to th
 5. Switch to Tanglish: *"Hosur R07 robot cell-kulla poganum, enna safety check pannanum?"* The answer comes from the **Tamil** circular.
 6. Optional extension: *"Ek tip note kar lo — HP-200-02 ke cooler fan bearing ko har teen mahine grease karna padta hai."* The tip is structured, queued for review, and searchable right away.
 7. Open the **ROI** tab to see p50/p95 latency, the action completion rate, cost per resolved query and the languages heard.
+
+## Hospital records mode
+
+Choose **Assistant → Aarogya Saathi - hospital records** in the left panel, then tap the mic. The agent answers questions about the synthetic hospital dataset ([data/README.md](data/README.md)): hospital totals, patients by ID or name, diagnoses, medicines, labs, surgeries, admissions, deaths, doctors and timings, the OT schedule, and fees and policies. It replies in the user's language.
+
+The tools ([server/hospital.py](server/hospital.py)) are read-only queries against an indexed SQLite copy of the CSVs (`data/hospital.db`, about 230 MB, git-ignored). The server builds it automatically on first start (about 15 seconds), or you can build it yourself with `uv run python -m server.hospital --build`.
 
 ## Notes
 

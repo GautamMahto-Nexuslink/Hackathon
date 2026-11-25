@@ -1,0 +1,1061 @@
+{
+  "disclaimer": "SYNTHETIC EXAMPLE DATA. This hospital, its address, contacts, policies and fees are fictional and were generated for testing a chatbot. They are not real hospital policies, medical advice or financial quotations.",
+  "general_information": {
+    "hospital_name": "Aranya Multispeciality Hospital (Synthetic)",
+    "type": "350-bed multispeciality teaching hospital (synthetic)",
+    "address": "Plot 12, Example Health City Road, Baner, Pune, Maharashtra 411045, India (synthetic address)",
+    "contact": {
+      "reception": "+91 00200 10000",
+      "appointments": "+91 00200 10001",
+      "emergency_24x7": "+91 00200 10108",
+      "ambulance": "+91 00200 10102",
+      "billing_and_insurance_desk": "+91 00200 10005",
+      "email": "care@aranya-hospital.example.org",
+      "website": "https://aranya-hospital.example.org"
+    },
+    "established": 1998,
+    "beds": {
+      "total": 350,
+      "general_ward": 180,
+      "semi_private": 60,
+      "private": 40,
+      "icu": 36,
+      "nicu": 14,
+      "hdu": 20
+    },
+    "departments": [
+      "Anesthesiology",
+      "Cardiology",
+      "Cardiothoracic Surgery",
+      "Dermatology",
+      "ENT",
+      "Emergency Medicine",
+      "Endocrinology",
+      "Gastroenterology",
+      "General Medicine",
+      "General Surgery",
+      "Nephrology",
+      "Neurology",
+      "Obstetrics & Gynecology",
+      "Oncology",
+      "Ophthalmology",
+      "Orthopedics",
+      "Pediatrics",
+      "Psychiatry",
+      "Pulmonology",
+      "Radiology",
+      "Urology"
+    ],
+    "operating_hours": {
+      "opd": "Monday to Saturday, 09:00-14:00 and 16:00-20:00 (department-wise timings vary; see doctors.csv)",
+      "opd_sunday": "Closed, except paediatric on-call OPD 10:00-13:00",
+      "emergency": "24 hours x 7 days",
+      "pharmacy": "24 hours x 7 days",
+      "laboratory": "24 hours (routine reports 07:00-21:00)",
+      "radiology": "X-ray/USG 24x7; CT 24x7; MRI 07:00-23:00",
+      "billing_counter": "24 hours"
+    },
+    "visiting_hours": {
+      "general_ward": "11:00-13:00 and 17:00-19:00 (2 visitors at a time)",
+      "private_room": "10:00-20:00 (1 attendant may stay overnight)",
+      "icu": "12:00-12:30 and 18:00-18:30 (1 visitor at a time, no children under 12)",
+      "maternity_ward": "11:00-13:00 and 17:00-19:00 (husband/mother allowed anytime)",
+      "notes": "Visitor passes are issued at reception. Visiting may be restricted during infection outbreaks."
+    },
+    "languages_supported_at_help_desk": [
+      "Marathi",
+      "Hindi",
+      "English",
+      "Tamil",
+      "Telugu",
+      "Bengali",
+      "Kannada",
+      "Gujarati"
+    ],
+    "operation_theatres": {
+      "OT-1": {
+        "name": "Main OT 1",
+        "weekly_allocation": {
+          "Mon": "General Surgery",
+          "Tue": "General Surgery",
+          "Wed": "General Surgery",
+          "Thu": "General Surgery",
+          "Fri": "General Surgery",
+          "Sat": "General Surgery"
+        }
+      },
+      "OT-2": {
+        "name": "Main OT 2",
+        "weekly_allocation": {
+          "Mon": "Orthopedics",
+          "Tue": "Obstetrics & Gynecology",
+          "Wed": "Orthopedics",
+          "Thu": "Obstetrics & Gynecology",
+          "Fri": "Orthopedics",
+          "Sat": "Obstetrics & Gynecology"
+        }
+      },
+      "OT-3": {
+        "name": "Main OT 3",
+        "weekly_allocation": {
+          "Mon": "Oncology",
+          "Tue": "Cardiothoracic Surgery",
+          "Wed": "Oncology",
+          "Thu": "Cardiothoracic Surgery",
+          "Fri": "Oncology",
+          "Sat": "Urology"
+        }
+      },
+      "OT-4": {
+        "name": "Minor OT (Eye & ENT)",
+        "weekly_allocation": {
+          "Mon": "Ophthalmology",
+          "Tue": "ENT",
+          "Wed": "Ophthalmology",
+          "Thu": "ENT",
+          "Fri": "Ophthalmology",
+          "Sat": "ENT"
+        }
+      },
+      "OT-5": {
+        "name": "Main OT 5",
+        "weekly_allocation": {
+          "Mon": "Urology",
+          "Tue": "Orthopedics",
+          "Wed": "Obstetrics & Gynecology",
+          "Thu": "Urology",
+          "Sat": "Orthopedics"
+        }
+      },
+      "CATH-1": {
+        "name": "Cardiac Catheterisation Lab",
+        "weekly_allocation": {
+          "Mon": "Cardiology",
+          "Tue": "Cardiology",
+          "Wed": "Cardiology",
+          "Thu": "Cardiology",
+          "Fri": "Cardiology",
+          "Sat": "Cardiology"
+        }
+      },
+      "OT-E": {
+        "name": "Emergency OT (24x7)",
+        "weekly_allocation": {
+          "Mon": "All departments (emergency)",
+          "Tue": "All departments (emergency)",
+          "Wed": "All departments (emergency)",
+          "Thu": "All departments (emergency)",
+          "Fri": "All departments (emergency)",
+          "Sat": "All departments (emergency)",
+          "Sun": "All departments (emergency)"
+        }
+      }
+    },
+    "ot_availability_note": "Elective OTs run 08:00-20:00, Monday to Saturday, per the weekly department allocation. OT-5 is closed on Friday for maintenance. OT-E (emergency) operates 24x7; CATH-1 handles primary angioplasty 24x7 for emergencies."
+  },
+  "patient_registration": {
+    "new_patient_process": [
+      "Visit the registration counter (Ground floor, Gate 1) or register online / via the appointment line.",
+      "Provide demographic details and a photo ID; a unique Patient ID (format PAT followed by 6 digits) is generated.",
+      "Pay the one-time registration fee and collect the patient card.",
+      "Proceed to the OPD counter for token / appointment allocation."
+    ],
+    "required_documents": [
+      "Government photo ID (Aadhaar card, PAN card, passport, voter ID or driving licence)",
+      "Address proof",
+      "Insurance card / policy copy and corporate ID (for insured patients)",
+      "Previous medical records and current prescriptions",
+      "For minors: parent/guardian ID and the child's birth certificate or immunisation card"
+    ],
+    "patient_id_generation": "Each patient receives one lifelong Patient ID (PATxxxxxx) issued in order of registration. The same ID is used for all OPD visits, admissions, lab and imaging reports. Duplicate registrations are merged by the Medical Records Department.",
+    "opd_registration": "OPD tokens are issued from 08:30. Pre-booked appointments get priority. Follow-up patients must carry the patient card.",
+    "emergency_registration": "Emergency patients are treated first; registration is completed by a relative or by the emergency desk later. Unknown/unidentified patients are registered as 'Unknown' with a temporary ID that is merged later.",
+    "registration_fee": {
+      "min_inr": 300,
+      "max_inr": 300,
+      "display": "₹300 - ₹300"
+    }
+  },
+  "appointment_rules": {
+    "booking": "Appointments can be booked by phone (+91 00200 10001), at the OPD counter, or online up to 30 days in advance.",
+    "cancellation_policy": "Cancel at least 4 hours before the appointment for a full refund of any prepaid consultation fee. Later cancellations or no-shows are refunded 50%.",
+    "rescheduling_policy": "Appointments may be rescheduled free of charge up to twice, subject to doctor availability.",
+    "late_arrival_policy": "Patients arriving more than 15 minutes late will be seen after the next scheduled patient or at the end of the session.",
+    "walk_in_consultations": "Walk-in patients are accepted on a first-come-first-served basis after booked appointments, subject to the doctor's availability.",
+    "follow_up_rule": "A follow-up visit with the same doctor within 7 days is free; after 7 days the follow-up fee (50% of the consultation fee) applies.",
+    "senior_citizen_benefit": "Patients aged 60 and above get 10% discount on consultation fees and a priority queue."
+  },
+  "fees": {
+    "note": "Indicative synthetic fee schedule (2026 price level). Historical invoices reflect lower fees of earlier years (about 6% annual increase).",
+    "new_patient_registration": {
+      "min_inr": 300,
+      "max_inr": 300,
+      "display": "₹300 - ₹300"
+    },
+    "consultation_by_department": {
+      "General Medicine": {
+        "min_inr": 550,
+        "max_inr": 1000,
+        "display": "₹550 - ₹1,000"
+      },
+      "Cardiology": {
+        "min_inr": 1000,
+        "max_inr": 1550,
+        "display": "₹1,000 - ₹1,550"
+      },
+      "Neurology": {
+        "min_inr": 1250,
+        "max_inr": 1450,
+        "display": "₹1,250 - ₹1,450"
+      },
+      "Orthopedics": {
+        "min_inr": 800,
+        "max_inr": 1100,
+        "display": "₹800 - ₹1,100"
+      },
+      "Pediatrics": {
+        "min_inr": 750,
+        "max_inr": 1350,
+        "display": "₹750 - ₹1,350"
+      },
+      "Obstetrics & Gynecology": {
+        "min_inr": 800,
+        "max_inr": 1100,
+        "display": "₹800 - ₹1,100"
+      },
+      "Dermatology": {
+        "min_inr": 600,
+        "max_inr": 850,
+        "display": "₹600 - ₹850"
+      },
+      "Oncology": {
+        "min_inr": 1400,
+        "max_inr": 1750,
+        "display": "₹1,400 - ₹1,750"
+      },
+      "Gastroenterology": {
+        "min_inr": 1000,
+        "max_inr": 1550,
+        "display": "₹1,000 - ₹1,550"
+      },
+      "Nephrology": {
+        "min_inr": 1400,
+        "max_inr": 1650,
+        "display": "₹1,400 - ₹1,650"
+      },
+      "Pulmonology": {
+        "min_inr": 1000,
+        "max_inr": 1100,
+        "display": "₹1,000 - ₹1,100"
+      },
+      "Psychiatry": {
+        "min_inr": 1050,
+        "max_inr": 1350,
+        "display": "₹1,050 - ₹1,350"
+      },
+      "General Surgery": {
+        "min_inr": 750,
+        "max_inr": 1150,
+        "display": "₹750 - ₹1,150"
+      },
+      "Emergency Medicine": {
+        "min_inr": 1000,
+        "max_inr": 1200,
+        "display": "₹1,000 - ₹1,200"
+      },
+      "Ophthalmology": {
+        "min_inr": 900,
+        "max_inr": 1000,
+        "display": "₹900 - ₹1,000"
+      },
+      "ENT": {
+        "min_inr": 700,
+        "max_inr": 1000,
+        "display": "₹700 - ₹1,000"
+      },
+      "Endocrinology": {
+        "min_inr": 1300,
+        "max_inr": 1600,
+        "display": "₹1,300 - ₹1,600"
+      },
+      "Urology": {
+        "min_inr": 1000,
+        "max_inr": 1300,
+        "display": "₹1,000 - ₹1,300"
+      },
+      "Cardiothoracic Surgery": {
+        "min_inr": 1600,
+        "max_inr": 1700,
+        "display": "₹1,600 - ₹1,700"
+      },
+      "Anesthesiology": {
+        "min_inr": 800,
+        "max_inr": 1000,
+        "display": "₹800 - ₹1,000"
+      }
+    },
+    "general_physician_consultation": {
+      "min_inr": 550,
+      "max_inr": 1000,
+      "display": "₹550 - ₹1,000"
+    },
+    "specialist_consultation": {
+      "min_inr": 800,
+      "max_inr": 1500,
+      "display": "₹800 - ₹1,500"
+    },
+    "super_specialist_consultation": {
+      "min_inr": 1000,
+      "max_inr": 1800,
+      "display": "₹1,000 - ₹1,800"
+    },
+    "follow_up_consultation": {
+      "display": "50% of the consultation fee (free within 7 days with the same doctor)"
+    },
+    "emergency_consultation": {
+      "min_inr": 1000,
+      "max_inr": 1000,
+      "display": "₹1,000 - ₹1,000"
+    },
+    "room_charges_per_day": {
+      "general_ward": {
+        "min_inr": 2000,
+        "max_inr": 2000,
+        "display": "₹2,000 - ₹2,000"
+      },
+      "semi_private_room": {
+        "min_inr": 3500,
+        "max_inr": 3500,
+        "display": "₹3,500 - ₹3,500"
+      },
+      "private_room": {
+        "min_inr": 6000,
+        "max_inr": 6000,
+        "display": "₹6,000 - ₹6,000"
+      },
+      "icu": {
+        "min_inr": 12000,
+        "max_inr": 12000,
+        "display": "₹12,000 - ₹12,000"
+      },
+      "nicu": {
+        "min_inr": 9000,
+        "max_inr": 9000,
+        "display": "₹9,000 - ₹9,000"
+      }
+    },
+    "nursing_charges_per_day": {
+      "min_inr": 800,
+      "max_inr": 800,
+      "display": "₹800 - ₹800"
+    },
+    "laboratory_charges": {
+      "Sputum AFB & CBNAAT": {
+        "min_inr": 1500,
+        "max_inr": 1500,
+        "display": "₹1,500 - ₹1,500"
+      },
+      "Serum Albumin": {
+        "min_inr": 250,
+        "max_inr": 250,
+        "display": "₹250 - ₹250"
+      },
+      "Antinuclear Antibody (IIF)": {
+        "min_inr": 1300,
+        "max_inr": 1300,
+        "display": "₹1,300 - ₹1,300"
+      },
+      "Activated Partial Thromboplastin Time": {
+        "min_inr": 550,
+        "max_inr": 550,
+        "display": "₹550 - ₹550"
+      },
+      "Vitamin B12": {
+        "min_inr": 1100,
+        "max_inr": 1100,
+        "display": "₹1,100 - ₹1,100"
+      },
+      "Blood Culture & Sensitivity": {
+        "min_inr": 1400,
+        "max_inr": 1400,
+        "display": "₹1,400 - ₹1,400"
+      },
+      "Neonatal Serum Bilirubin": {
+        "min_inr": 350,
+        "max_inr": 350,
+        "display": "₹350 - ₹350"
+      },
+      "NT-proBNP": {
+        "min_inr": 2200,
+        "max_inr": 2200,
+        "display": "₹2,200 - ₹2,200"
+      },
+      "Serum Calcium": {
+        "min_inr": 300,
+        "max_inr": 300,
+        "display": "₹300 - ₹300"
+      },
+      "Complete Blood Count": {
+        "min_inr": 350,
+        "max_inr": 350,
+        "display": "₹350 - ₹350"
+      },
+      "Carcinoembryonic Antigen": {
+        "min_inr": 1100,
+        "max_inr": 1100,
+        "display": "₹1,100 - ₹1,100"
+      },
+      "Serum Ceruloplasmin": {
+        "min_inr": 1600,
+        "max_inr": 1600,
+        "display": "₹1,600 - ₹1,600"
+      },
+      "SARS-CoV-2 RT-PCR": {
+        "min_inr": 800,
+        "max_inr": 800,
+        "display": "₹800 - ₹800"
+      },
+      "C-Reactive Protein": {
+        "min_inr": 500,
+        "max_inr": 500,
+        "display": "₹500 - ₹500"
+      },
+      "Dengue Serology": {
+        "min_inr": 1300,
+        "max_inr": 1300,
+        "display": "₹1,300 - ₹1,300"
+      },
+      "Serum Electrolytes": {
+        "min_inr": 550,
+        "max_inr": 550,
+        "display": "₹550 - ₹550"
+      },
+      "Erythrocyte Sedimentation Rate": {
+        "min_inr": 150,
+        "max_inr": 150,
+        "display": "₹150 - ₹150"
+      },
+      "Blood Sugar (Fasting & Post-prandial)": {
+        "min_inr": 200,
+        "max_inr": 200,
+        "display": "₹200 - ₹200"
+      },
+      "Serum Ferritin": {
+        "min_inr": 900,
+        "max_inr": 900,
+        "display": "₹900 - ₹900"
+      },
+      "Glycated Haemoglobin (HbA1c)": {
+        "min_inr": 550,
+        "max_inr": 550,
+        "display": "₹550 - ₹550"
+      },
+      "Hepatitis B Surface Antigen": {
+        "min_inr": 450,
+        "max_inr": 450,
+        "display": "₹450 - ₹450"
+      },
+      "Kidney Function Test": {
+        "min_inr": 650,
+        "max_inr": 650,
+        "display": "₹650 - ₹650"
+      },
+      "Serum Lactate": {
+        "min_inr": 700,
+        "max_inr": 700,
+        "display": "₹700 - ₹700"
+      },
+      "Liver Function Test": {
+        "min_inr": 700,
+        "max_inr": 700,
+        "display": "₹700 - ₹700"
+      },
+      "Serum Lipase": {
+        "min_inr": 800,
+        "max_inr": 800,
+        "display": "₹800 - ₹800"
+      },
+      "Lipid Profile": {
+        "min_inr": 650,
+        "max_inr": 650,
+        "display": "₹650 - ₹650"
+      },
+      "Malaria Parasite (Smear & Rapid Antigen)": {
+        "min_inr": 400,
+        "max_inr": 400,
+        "display": "₹400 - ₹400"
+      },
+      "Oral Glucose Tolerance Test (75 g, pregnancy)": {
+        "min_inr": 450,
+        "max_inr": 450,
+        "display": "₹450 - ₹450"
+      },
+      "Peripheral Blood Smear": {
+        "min_inr": 300,
+        "max_inr": 300,
+        "display": "₹300 - ₹300"
+      },
+      "Prostate Specific Antigen": {
+        "min_inr": 900,
+        "max_inr": 900,
+        "display": "₹900 - ₹900"
+      },
+      "Prothrombin Time / INR": {
+        "min_inr": 450,
+        "max_inr": 450,
+        "display": "₹450 - ₹450"
+      },
+      "Rheumatoid Factor": {
+        "min_inr": 600,
+        "max_inr": 600,
+        "display": "₹600 - ₹600"
+      },
+      "Thyroid Function Test": {
+        "min_inr": 750,
+        "max_inr": 750,
+        "display": "₹750 - ₹750"
+      },
+      "Cardiac Troponin I": {
+        "min_inr": 1200,
+        "max_inr": 1200,
+        "display": "₹1,200 - ₹1,200"
+      },
+      "Urine Albumin-Creatinine Ratio": {
+        "min_inr": 600,
+        "max_inr": 600,
+        "display": "₹600 - ₹600"
+      },
+      "Urine Culture & Sensitivity": {
+        "min_inr": 800,
+        "max_inr": 800,
+        "display": "₹800 - ₹800"
+      },
+      "Urine Routine & Microscopy": {
+        "min_inr": 200,
+        "max_inr": 200,
+        "display": "₹200 - ₹200"
+      },
+      "Vitamin D (25-OH)": {
+        "min_inr": 1400,
+        "max_inr": 1400,
+        "display": "₹1,400 - ₹1,400"
+      },
+      "20-minute Whole Blood Clotting Test": {
+        "min_inr": 100,
+        "max_inr": 100,
+        "display": "₹100 - ₹100"
+      },
+      "Widal Test": {
+        "min_inr": 300,
+        "max_inr": 300,
+        "display": "₹300 - ₹300"
+      }
+    },
+    "imaging_charges": {
+      "x_ray": {
+        "min_inr": 450,
+        "max_inr": 550,
+        "display": "₹450 - ₹550"
+      },
+      "ultrasound": {
+        "min_inr": 1200,
+        "max_inr": 1800,
+        "display": "₹1,200 - ₹1,800"
+      },
+      "ct_scan": {
+        "min_inr": 3500,
+        "max_inr": 7000,
+        "display": "₹3,500 - ₹7,000"
+      },
+      "mri": {
+        "min_inr": 8500,
+        "max_inr": 9500,
+        "display": "₹8,500 - ₹9,500"
+      },
+      "mammography": {
+        "min_inr": 2500,
+        "max_inr": 2500,
+        "display": "₹2,500 - ₹2,500"
+      },
+      "dexa_scan": {
+        "min_inr": 2800,
+        "max_inr": 2800,
+        "display": "₹2,800 - ₹2,800"
+      },
+      "echocardiography": {
+        "min_inr": 2500,
+        "max_inr": 2500,
+        "display": "₹2,500 - ₹2,500"
+      },
+      "by_study": {
+        "Chest X-ray PA view": {
+          "min_inr": 450,
+          "max_inr": 450,
+          "display": "₹450 - ₹450"
+        },
+        "X-ray knee AP/lateral (weight-bearing)": {
+          "min_inr": 500,
+          "max_inr": 500,
+          "display": "₹500 - ₹500"
+        },
+        "X-ray both hands PA": {
+          "min_inr": 550,
+          "max_inr": 550,
+          "display": "₹550 - ₹550"
+        },
+        "X-ray pelvis with both hips AP": {
+          "min_inr": 550,
+          "max_inr": 550,
+          "display": "₹550 - ₹550"
+        },
+        "X-ray wrist AP/lateral": {
+          "min_inr": 450,
+          "max_inr": 450,
+          "display": "₹450 - ₹450"
+        },
+        "X-ray leg (tibia-fibula) AP/lateral": {
+          "min_inr": 500,
+          "max_inr": 500,
+          "display": "₹500 - ₹500"
+        },
+        "X-ray ankle AP/lateral": {
+          "min_inr": 450,
+          "max_inr": 450,
+          "display": "₹450 - ₹450"
+        },
+        "X-ray lumbosacral spine AP/lateral": {
+          "min_inr": 550,
+          "max_inr": 550,
+          "display": "₹550 - ₹550"
+        },
+        "X-ray cervical spine AP/lateral": {
+          "min_inr": 550,
+          "max_inr": 550,
+          "display": "₹550 - ₹550"
+        },
+        "Ultrasound whole abdomen": {
+          "min_inr": 1500,
+          "max_inr": 1500,
+          "display": "₹1,500 - ₹1,500"
+        },
+        "Ultrasound KUB": {
+          "min_inr": 1200,
+          "max_inr": 1200,
+          "display": "₹1,200 - ₹1,200"
+        },
+        "Ultrasound pelvis": {
+          "min_inr": 1300,
+          "max_inr": 1300,
+          "display": "₹1,300 - ₹1,300"
+        },
+        "Ultrasound thyroid": {
+          "min_inr": 1300,
+          "max_inr": 1300,
+          "display": "₹1,300 - ₹1,300"
+        },
+        "Ultrasound breast": {
+          "min_inr": 1500,
+          "max_inr": 1500,
+          "display": "₹1,500 - ₹1,500"
+        },
+        "Obstetric ultrasound (growth scan)": {
+          "min_inr": 1800,
+          "max_inr": 1800,
+          "display": "₹1,800 - ₹1,800"
+        },
+        "CT brain (plain)": {
+          "min_inr": 3500,
+          "max_inr": 3500,
+          "display": "₹3,500 - ₹3,500"
+        },
+        "CT chest (contrast)": {
+          "min_inr": 6500,
+          "max_inr": 6500,
+          "display": "₹6,500 - ₹6,500"
+        },
+        "CT abdomen and pelvis (contrast)": {
+          "min_inr": 7000,
+          "max_inr": 7000,
+          "display": "₹7,000 - ₹7,000"
+        },
+        "CT KUB (non-contrast)": {
+          "min_inr": 4500,
+          "max_inr": 4500,
+          "display": "₹4,500 - ₹4,500"
+        },
+        "CT neck (contrast)": {
+          "min_inr": 6500,
+          "max_inr": 6500,
+          "display": "₹6,500 - ₹6,500"
+        },
+        "CT paranasal sinuses": {
+          "min_inr": 4000,
+          "max_inr": 4000,
+          "display": "₹4,000 - ₹4,000"
+        },
+        "MRI brain (plain)": {
+          "min_inr": 8500,
+          "max_inr": 8500,
+          "display": "₹8,500 - ₹8,500"
+        },
+        "MRI cervical spine": {
+          "min_inr": 8500,
+          "max_inr": 8500,
+          "display": "₹8,500 - ₹8,500"
+        },
+        "MRI pelvis (contrast)": {
+          "min_inr": 9500,
+          "max_inr": 9500,
+          "display": "₹9,500 - ₹9,500"
+        },
+        "Bilateral digital mammogram": {
+          "min_inr": 2500,
+          "max_inr": 2500,
+          "display": "₹2,500 - ₹2,500"
+        },
+        "DEXA bone densitometry": {
+          "min_inr": 2800,
+          "max_inr": 2800,
+          "display": "₹2,800 - ₹2,800"
+        },
+        "2D echocardiography": {
+          "min_inr": 2500,
+          "max_inr": 2500,
+          "display": "₹2,500 - ₹2,500"
+        }
+      }
+    },
+    "pharmacy": "Medicines are charged at MRP; inpatients are billed per actual consumption (typically ₹1,200 - ₹3,500 per day).",
+    "ambulance_charges": {
+      "basic_life_support_within_city": {
+        "min_inr": 1500,
+        "max_inr": 2500,
+        "display": "₹1,500 - ₹2,500"
+      },
+      "advanced_life_support_within_city": {
+        "min_inr": 3500,
+        "max_inr": 5000,
+        "display": "₹3,500 - ₹5,000"
+      },
+      "outstation_per_km": {
+        "min_inr": 30,
+        "max_inr": 45,
+        "display": "₹30 - ₹45"
+      }
+    },
+    "operation_theatre_charges": {
+      "minor_ot": {
+        "min_inr": 5000,
+        "max_inr": 15000,
+        "display": "₹5,000 - ₹15,000"
+      },
+      "major_ot": {
+        "min_inr": 20000,
+        "max_inr": 90000,
+        "display": "₹20,000 - ₹90,000"
+      },
+      "note": "Approximately 20% of the total package for each surgery."
+    },
+    "anaesthesia_charges": {
+      "local_or_topical": {
+        "min_inr": 0,
+        "max_inr": 0,
+        "display": "₹0 - ₹0"
+      },
+      "regional_or_spinal": {
+        "min_inr": 8000,
+        "max_inr": 25000,
+        "display": "₹8,000 - ₹25,000"
+      },
+      "general": {
+        "min_inr": 15000,
+        "max_inr": 60000,
+        "display": "₹15,000 - ₹60,000"
+      },
+      "note": "Approximately 15% of the surgery package when general/spinal anaesthesia is used."
+    },
+    "surgery_package_charges": {
+      "Laparoscopic appendectomy": {
+        "min_inr": 55000,
+        "max_inr": 90000,
+        "display": "₹55,000 - ₹90,000"
+      },
+      "Laparoscopic cholecystectomy": {
+        "min_inr": 65000,
+        "max_inr": 110000,
+        "display": "₹65,000 - ₹1,10,000"
+      },
+      "Inguinal hernia mesh repair": {
+        "min_inr": 45000,
+        "max_inr": 85000,
+        "display": "₹45,000 - ₹85,000"
+      },
+      "Stapled haemorrhoidopexy": {
+        "min_inr": 35000,
+        "max_inr": 60000,
+        "display": "₹35,000 - ₹60,000"
+      },
+      "Arteriovenous fistula creation (left forearm)": {
+        "min_inr": 40000,
+        "max_inr": 70000,
+        "display": "₹40,000 - ₹70,000"
+      },
+      "Exploratory laparotomy with splenectomy": {
+        "min_inr": 150000,
+        "max_inr": 260000,
+        "display": "₹1,50,000 - ₹2,60,000"
+      },
+      "Phacoemulsification with foldable IOL implantation": {
+        "min_inr": 25000,
+        "max_inr": 45000,
+        "display": "₹25,000 - ₹45,000"
+      },
+      "Total knee replacement (unilateral)": {
+        "min_inr": 200000,
+        "max_inr": 320000,
+        "display": "₹2,00,000 - ₹3,20,000"
+      },
+      "Total hip replacement": {
+        "min_inr": 220000,
+        "max_inr": 350000,
+        "display": "₹2,20,000 - ₹3,50,000"
+      },
+      "Hip hemiarthroplasty (bipolar)": {
+        "min_inr": 140000,
+        "max_inr": 220000,
+        "display": "₹1,40,000 - ₹2,20,000"
+      },
+      "Open reduction and internal fixation (plating) of distal radius": {
+        "min_inr": 55000,
+        "max_inr": 95000,
+        "display": "₹55,000 - ₹95,000"
+      },
+      "Intramedullary interlocking nailing of tibia": {
+        "min_inr": 70000,
+        "max_inr": 120000,
+        "display": "₹70,000 - ₹1,20,000"
+      },
+      "Lower segment caesarean section": {
+        "min_inr": 55000,
+        "max_inr": 95000,
+        "display": "₹55,000 - ₹95,000"
+      },
+      "Total laparoscopic hysterectomy": {
+        "min_inr": 80000,
+        "max_inr": 140000,
+        "display": "₹80,000 - ₹1,40,000"
+      },
+      "Coronary angioplasty with drug-eluting stent (PTCA)": {
+        "min_inr": 160000,
+        "max_inr": 300000,
+        "display": "₹1,60,000 - ₹3,00,000"
+      },
+      "Coronary artery bypass grafting (CABG x3)": {
+        "min_inr": 280000,
+        "max_inr": 450000,
+        "display": "₹2,80,000 - ₹4,50,000"
+      },
+      "Modified radical mastectomy": {
+        "min_inr": 120000,
+        "max_inr": 200000,
+        "display": "₹1,20,000 - ₹2,00,000"
+      },
+      "VATS lobectomy of lung": {
+        "min_inr": 300000,
+        "max_inr": 480000,
+        "display": "₹3,00,000 - ₹4,80,000"
+      },
+      "Laparoscopic right hemicolectomy": {
+        "min_inr": 220000,
+        "max_inr": 360000,
+        "display": "₹2,20,000 - ₹3,60,000"
+      },
+      "Radical prostatectomy": {
+        "min_inr": 250000,
+        "max_inr": 380000,
+        "display": "₹2,50,000 - ₹3,80,000"
+      },
+      "Wide local excision of oral cavity tumour with neck dissection": {
+        "min_inr": 220000,
+        "max_inr": 350000,
+        "display": "₹2,20,000 - ₹3,50,000"
+      },
+      "Radical hysterectomy with pelvic lymphadenectomy": {
+        "min_inr": 200000,
+        "max_inr": 320000,
+        "display": "₹2,00,000 - ₹3,20,000"
+      },
+      "Transurethral resection of prostate (TURP)": {
+        "min_inr": 70000,
+        "max_inr": 120000,
+        "display": "₹70,000 - ₹1,20,000"
+      },
+      "Percutaneous nephrolithotomy (PCNL)": {
+        "min_inr": 90000,
+        "max_inr": 150000,
+        "display": "₹90,000 - ₹1,50,000"
+      },
+      "Tonsillectomy": {
+        "min_inr": 35000,
+        "max_inr": 60000,
+        "display": "₹35,000 - ₹60,000"
+      },
+      "Septoplasty": {
+        "min_inr": 40000,
+        "max_inr": 70000,
+        "display": "₹40,000 - ₹70,000"
+      },
+      "Functional endoscopic sinus surgery (FESS)": {
+        "min_inr": 60000,
+        "max_inr": 100000,
+        "display": "₹60,000 - ₹1,00,000"
+      }
+    }
+  },
+  "operation_and_surgery_rules": {
+    "how_to_schedule": "After the surgeon advises surgery, the OT coordinator books a slot on the surgeon's operating day in the department's allocated theatre. The booking is confirmed after pre-operative clearance and payment/insurance pre-authorisation.",
+    "preoperative_consultation": "A surgeon consultation and a pre-anaesthetic check-up (PAC) are mandatory 2-7 days before elective surgery.",
+    "preoperative_investigations": [
+      "Complete blood count",
+      "Blood sugar (and HbA1c for diabetics)",
+      "Kidney function test and electrolytes",
+      "PT/INR for major surgery",
+      "ECG for patients aged 40 and above",
+      "Chest X-ray where indicated",
+      "Cardiology / physician fitness for patients with heart, lung or kidney disease"
+    ],
+    "consent_requirements": "Written informed consent for surgery and anaesthesia is signed by the patient (or legal guardian for minors/incapacitated patients) after explaining risks, benefits and alternatives in the patient's language.",
+    "anaesthesia_consultation": "The anaesthesiologist reviews fitness (ASA grade), airway and medications; blood thinners may be stopped as advised.",
+    "fasting_rule": "No solid food for 8 hours and clear fluids up to 2 hours before surgery unless instructed otherwise.",
+    "operation_scheduling": "Elective lists start at 08:00. Emergency cases take priority and may delay elective lists.",
+    "cancellation_policy": "Surgery may be postponed if the patient is medically unfit on the day (e.g. uncontrolled BP or sugar, fever). Patients cancelling less than 24 hours before surgery may forfeit the OT booking charge (₹5,000).",
+    "postoperative_monitoring": "All patients are monitored in the post-anaesthesia care unit (recovery room) for at least 1 hour before shifting to the ward.",
+    "icu_transfer_conditions": [
+      "Unstable vital signs or need for vasopressors",
+      "Need for mechanical ventilation",
+      "Major cardiac, thoracic or abdominal surgery",
+      "Significant intra-operative blood loss",
+      "High-risk patients (ASA III-IV)"
+    ],
+    "discharge_requirements": [
+      "Stable vitals for 24 hours",
+      "Pain controlled on oral medicines",
+      "Tolerating oral diet",
+      "Wound healthy",
+      "Mobilising as appropriate",
+      "Discharge summary and medications explained",
+      "Bills settled or insurance approval received"
+    ]
+  },
+  "patient_rights_and_responsibilities": {
+    "privacy": "Patient information is confidential and shared only with the treating team, or with written consent, or when required by law.",
+    "medical_record_access": "Patients can request copies of their records from the Medical Records Department within 72 hours (inpatients) or 7 days (archived), on written request with ID proof. Records are retained for at least 10 years (paediatric and medico-legal records longer).",
+    "informed_consent": "Patients have the right to information about their diagnosis, treatment options, risks and costs in a language they understand, and may refuse treatment.",
+    "complaint_procedure": [
+      "Speak to the ward in-charge or department head",
+      "Write to the Patient Relations Officer (Ground floor, Room 12) or email grievance@aranya-hospital.example.org",
+      "Acknowledgement within 24 hours; resolution within 7 working days",
+      "Unresolved complaints are escalated to the Medical Superintendent"
+    ],
+    "patient_responsibilities": [
+      "Provide complete and accurate medical history",
+      "Follow the treatment plan and hospital rules",
+      "Respect staff and other patients",
+      "Settle bills on time",
+      "Inform staff about allergies and current medicines"
+    ],
+    "confidentiality": "Staff are bound by confidentiality agreements. Records of HIV status, mental health and reproductive health have additional access restrictions.",
+    "second_opinion": "Patients may seek a second opinion; records will be provided on request."
+  },
+  "insurance_and_billing": {
+    "empanelled_insurers": [
+      "Suraksha General Health Insurance (Synthetic)",
+      "Aarogya Shield Insurance Co. (Synthetic)",
+      "Bharat Kavach Health (Synthetic)",
+      "Jeevan Raksha Mediclaim (Synthetic)",
+      "Neelkamal Health Assurance (Synthetic)",
+      "Mahatma Arogya Yojana - State Scheme (Synthetic)"
+    ],
+    "insurance_verification": "Present the insurance card and photo ID at admission; the TPA desk verifies coverage within 2 hours on working days.",
+    "cashless_process": [
+      "Pre-authorisation request sent by the TPA desk at admission (within 24 hours for emergencies)",
+      "Insurer approves an initial amount; enhancement requested if needed",
+      "Final bill sent to the insurer at discharge",
+      "Patient pays only non-payable items, deductibles and amounts above the approved limit"
+    ],
+    "reimbursement_process": "Patient pays the bill, then submits original bills, discharge summary and reports to the insurer within 30 days of discharge.",
+    "advance_payment": {
+      "general_ward": {
+        "min_inr": 10000,
+        "max_inr": 10000,
+        "display": "₹10,000 - ₹10,000"
+      },
+      "private_room": {
+        "min_inr": 25000,
+        "max_inr": 25000,
+        "display": "₹25,000 - ₹25,000"
+      },
+      "icu": {
+        "min_inr": 50000,
+        "max_inr": 50000,
+        "display": "₹50,000 - ₹50,000"
+      },
+      "planned_surgery": "50% of the package amount (waived for approved cashless cases)"
+    },
+    "final_billing": "An itemised final bill is generated at discharge; discharge processing takes about 2-3 hours (cashless may take up to 4 hours).",
+    "refund_policy": "Excess advance is refunded within 7 working days by the original payment mode; cash refunds above ₹20,000 are made by bank transfer.",
+    "payment_methods": [
+      "Cash",
+      "Debit/credit card",
+      "UPI",
+      "Net banking",
+      "Insurance (cashless)",
+      "Demand draft"
+    ],
+    "claim_statuses_explained": {
+      "Approved": "Insurer accepted the claim (minus non-payable items).",
+      "Partially Approved": "Only part of the claim was approved; the rest is payable by the patient.",
+      "Rejected": "The claim was declined; the patient pays the bill.",
+      "Pending": "The claim is under review by the insurer."
+    }
+  },
+  "emergency_policies": {
+    "emergency_admission_process": [
+      "Triage within 5 minutes of arrival",
+      "Immediate stabilisation without waiting for payment or documents",
+      "Registration by relative/attendant",
+      "Admission to ward/ICU as decided by the emergency physician and specialist"
+    ],
+    "triage_levels": {
+      "Red (immediate)": "Life-threatening: cardiac arrest, severe breathing difficulty, major trauma, stroke, shock",
+      "Yellow (urgent, within 30 min)": "Moderate pain, high fever, fractures, persistent vomiting",
+      "Green (non-urgent, within 2 hours)": "Minor injuries, mild fever, rashes"
+    },
+    "ambulance_services": "24x7 BLS and ALS ambulances; call +91 00200 10102. Average dispatch time within city: 10-15 minutes.",
+    "critical_patient_handling": "Code Blue team responds within 3 minutes. Stroke and heart-attack (STEMI) pathways: CT brain within 25 minutes; door-to-balloon target 90 minutes.",
+    "medico_legal_cases": "Road accidents, assaults, poisoning and burns are registered as medico-legal cases and the police are informed as required by law.",
+    "emergency_contact": {
+      "emergency_department": "+91 00200 10108",
+      "ambulance": "+91 00200 10102",
+      "poison_information": "+91 00200 10109"
+    },
+    "brought_dead_protocol": "A doctor confirms death (ECG), informs the family, and the case is reported to the police where required."
+  },
+  "translations": {
+    "hi": {
+      "visiting_hours": "जनरल वार्ड: सुबह 11 से 1 और शाम 5 से 7 बजे; आईसीयू: दोपहर 12:00-12:30 और शाम 6:00-6:30 (एक समय में एक व्यक्ति)।",
+      "emergency": "आपातकालीन विभाग 24 घंटे खुला है। एम्बुलेंस के लिए +91 00200 10102 पर कॉल करें।",
+      "registration": "नए मरीज़ का पंजीकरण शुल्क ₹300 है। पहचान पत्र (आधार/पैन) साथ लाएँ।"
+    },
+    "mr": {
+      "visiting_hours": "जनरल वॉर्ड: सकाळी 11 ते 1 आणि संध्याकाळी 5 ते 7; आयसीयू: दुपारी 12:00-12:30 आणि संध्याकाळी 6:00-6:30।",
+      "emergency": "आपत्कालीन विभाग 24 तास सुरू असतो. रुग्णवाहिकेसाठी +91 00200 10102 वर फोन करा.",
+      "registration": "नवीन रुग्ण नोंदणी शुल्क ₹300 आहे. ओळखपत्र (आधार/पॅन) सोबत आणा."
+    },
+    "ta": {
+      "visiting_hours": "பொது வார்டு: காலை 11 முதல் 1 மணி வரை, மாலை 5 முதல் 7 மணி வரை; ஐசியு: மதியம் 12:00-12:30, மாலை 6:00-6:30.",
+      "emergency": "அவசர சிகிச்சைப் பிரிவு 24 மணி நேரமும் திறந்திருக்கும். ஆம்புலன்ஸுக்கு +91 00200 10102 அழைக்கவும்.",
+      "registration": "புதிய நோயாளி பதிவு கட்டணம் ₹300. அடையாள அட்டை (ஆதார்/பான்) கொண்டு வரவும்."
+    }
+  }
+}

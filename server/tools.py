@@ -203,6 +203,12 @@ async def execute_confirmed(ctx: ToolContext, draft_id: str, via: str) -> dict[s
 
 
 async def run_tool(ctx: ToolContext, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    from . import hospital
+    if name in hospital.TOOL_NAMES:
+        res = await asyncio.to_thread(hospital.run, name, args)
+        if "error" not in res:
+            systems.record_metric(ctx.session_id, "grounded_answer", 1, {"tool": name})
+        return res
     if name == "search_knowledge":
         hits = await asyncio.to_thread(
             KB.search, args.get("query", ""), args.get("query_en", ""),

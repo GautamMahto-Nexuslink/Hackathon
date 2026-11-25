@@ -13,8 +13,8 @@
   <div class="brand">
     <div class="logo" aria-hidden="true">स</div>
     <div>
-      <div class="name">Saathi</div>
-      <div class="tag">Voice knowledge &amp; action agent · Vayu Auto Components</div>
+      <div class="name" id="brandName">Saathi</div>
+      <div class="tag" id="tagline">Voice knowledge &amp; action agent · Vayu Auto Components</div>
     </div>
   </div>
   <div class="top-right">
@@ -54,6 +54,12 @@
     </div>
 
     <div class="controls">
+      <label class="field">Assistant
+        <select id="domain">
+          <option value="plant">Saathi - plant maintenance</option>
+          <option value="hospital">Aarogya Saathi - hospital records</option>
+        </select>
+      </label>
       <label class="field">Environment
         <select id="profile">
           <option value="plant" selected>Plant floor (noise-robust VAD)</option>
@@ -75,7 +81,7 @@
       <button>Send</button>
     </form>
 
-    <details class="script" open>
+    <details class="script" id="script" open>
       <summary>Demo script</summary>
       <ol>
         <li><b>Hinglish + interrupt:</b> “Line 2 ki press pe E-21 aa raha hai, oil bahut garam hai, kya karun?” — while it answers, cut in: “ruko ruko, filter stock mein hai kya?”</li>

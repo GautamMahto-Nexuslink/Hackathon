@@ -1,0 +1,234 @@
+{
+  "seed": 20261125,
+  "total_patients": 10000,
+  "history_start": "2006-01-01",
+  "history_end_reference_date": "2026-11-25",
+  "future_schedule_end": "2027-01-31",
+  "hospital_name": "Aranya Multispeciality Hospital (Synthetic)",
+  "age_bands_living_patients": [
+    {
+      "min": 0,
+      "max": 0,
+      "weight": 0.03
+    },
+    {
+      "min": 1,
+      "max": 12,
+      "weight": 0.12
+    },
+    {
+      "min": 13,
+      "max": 19,
+      "weight": 0.08
+    },
+    {
+      "min": 20,
+      "max": 39,
+      "weight": 0.27
+    },
+    {
+      "min": 40,
+      "max": 59,
+      "weight": 0.27
+    },
+    {
+      "min": 60,
+      "max": 79,
+      "weight": 0.19
+    },
+    {
+      "min": 80,
+      "max": 98,
+      "weight": 0.04
+    }
+  ],
+  "gender_weights": {
+    "Male": 0.49,
+    "Female": 0.5,
+    "Other": 0.01
+  },
+  "blood_group_weights": {
+    "O+": 0.36,
+    "B+": 0.32,
+    "A+": 0.21,
+    "AB+": 0.07,
+    "O-": 0.015,
+    "B-": 0.012,
+    "A-": 0.009,
+    "AB-": 0.004
+  },
+  "mortality_rate": 0.07,
+  "death_cause_weights": {
+    "cardiovascular": 0.28,
+    "cancer": 0.2,
+    "stroke": 0.12,
+    "respiratory": 0.12,
+    "kidney": 0.08,
+    "infection": 0.08,
+    "accident": 0.06,
+    "neuro_degenerative": 0.04,
+    "liver": 0.02
+  },
+  "in_hospital_death_share": 0.62,
+  "journey_profile_weights": {
+    "one_time": 0.2,
+    "occasional": 0.33,
+    "regular": 0.27,
+    "chronic_multi": 0.15,
+    "complex": 0.05
+  },
+  "visit_targets_per_profile": {
+    "one_time": [
+      1,
+      1
+    ],
+    "occasional": [
+      2,
+      5
+    ],
+    "regular": [
+      6,
+      20
+    ],
+    "chronic_multi": [
+      20,
+      50
+    ],
+    "complex": [
+      25,
+      60
+    ]
+  },
+  "rare_disease_rate": 0.012,
+  "household_link_rate": 0.28,
+  "doctor_count": 84,
+  "staff_count": 320,
+  "department_count": 21,
+  "departments": [
+    "General Medicine",
+    "Cardiology",
+    "Neurology",
+    "Orthopedics",
+    "Pediatrics",
+    "Obstetrics & Gynecology",
+    "Dermatology",
+    "Oncology",
+    "Gastroenterology",
+    "Nephrology",
+    "Pulmonology",
+    "Psychiatry",
+    "General Surgery",
+    "Emergency Medicine",
+    "Ophthalmology",
+    "ENT",
+    "Endocrinology",
+    "Urology",
+    "Cardiothoracic Surgery",
+    "Anesthesiology",
+    "Radiology"
+  ],
+  "department_sizes": {
+    "General Medicine": 8,
+    "Cardiology": 5,
+    "Neurology": 4,
+    "Orthopedics": 5,
+    "Pediatrics": 6,
+    "Obstetrics & Gynecology": 5,
+    "Dermatology": 3,
+    "Oncology": 4,
+    "Gastroenterology": 3,
+    "Nephrology": 3,
+    "Pulmonology": 3,
+    "Psychiatry": 3,
+    "General Surgery": 5,
+    "Emergency Medicine": 6,
+    "Ophthalmology": 3,
+    "ENT": 3,
+    "Endocrinology": 3,
+    "Urology": 3,
+    "Cardiothoracic Surgery": 2,
+    "Anesthesiology": 5,
+    "Radiology": 2
+  },
+  "operation_theatres": {
+    "OT-1": {
+      "name": "Main OT 1",
+      "allocation": {
+        "Mon": "General Surgery",
+        "Tue": "General Surgery",
+        "Wed": "General Surgery",
+        "Thu": "General Surgery",
+        "Fri": "General Surgery",
+        "Sat": "General Surgery"
+      }
+    },
+    "OT-2": {
+      "name": "Main OT 2",
+      "allocation": {
+        "Mon": "Orthopedics",
+        "Tue": "Obstetrics & Gynecology",
+        "Wed": "Orthopedics",
+        "Thu": "Obstetrics & Gynecology",
+        "Fri": "Orthopedics",
+        "Sat": "Obstetrics & Gynecology"
+      }
+    },
+    "OT-3": {
+      "name": "Main OT 3",
+      "allocation": {
+        "Mon": "Oncology",
+        "Tue": "Cardiothoracic Surgery",
+        "Wed": "Oncology",
+        "Thu": "Cardiothoracic Surgery",
+        "Fri": "Oncology",
+        "Sat": "Urology"
+      }
+    },
+    "OT-4": {
+      "name": "Minor OT (Eye & ENT)",
+      "allocation": {
+        "Mon": "Ophthalmology",
+        "Tue": "ENT",
+        "Wed": "Ophthalmology",
+        "Thu": "ENT",
+        "Fri": "Ophthalmology",
+        "Sat": "ENT"
+      }
+    },
+    "OT-5": {
+      "name": "Main OT 5",
+      "allocation": {
+        "Mon": "Urology",
+        "Tue": "Orthopedics",
+        "Wed": "Obstetrics & Gynecology",
+        "Thu": "Urology",
+        "Sat": "Orthopedics"
+      }
+    },
+    "CATH-1": {
+      "name": "Cardiac Catheterisation Lab",
+      "allocation": {
+        "Mon": "Cardiology",
+        "Tue": "Cardiology",
+        "Wed": "Cardiology",
+        "Thu": "Cardiology",
+        "Fri": "Cardiology",
+        "Sat": "Cardiology"
+      }
+    },
+    "OT-E": {
+      "name": "Emergency OT (24x7)",
+      "allocation": {
+        "Mon": "All departments (emergency)",
+        "Tue": "All departments (emergency)",
+        "Wed": "All departments (emergency)",
+        "Thu": "All departments (emergency)",
+        "Fri": "All departments (emergency)",
+        "Sat": "All departments (emergency)",
+        "Sun": "All departments (emergency)"
+      }
+    }
+  },
+  "annual_price_inflation": 0.06,
+  "notes": "All values are synthetic simulation parameters, not clinical or financial reference data."
+}

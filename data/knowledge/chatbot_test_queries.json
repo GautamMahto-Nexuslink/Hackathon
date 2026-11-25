@@ -1,0 +1,1840 @@
+{
+  "description": "Chatbot evaluation questions. Expected answers are computed directly from the synthetic dataset files.",
+  "total_questions": 149,
+  "categories": {
+    "Patient History": 28,
+    "Hospital Information": 20,
+    "Complex": 19,
+    "Hospitalization": 19,
+    "Surgery": 14,
+    "Treatment": 13,
+    "Mortality": 13,
+    "Diagnosis": 11,
+    "Operation Schedule": 7,
+    "Statistics": 5
+  },
+  "languages": {
+    "English": 129,
+    "Hinglish": 7,
+    "Hindi": 5,
+    "Tamil": 3,
+    "Marathi": 3,
+    "Telugu": 1,
+    "Bengali": 1
+  },
+  "questions": [
+    {
+      "id": "Q001",
+      "category": "Patient History",
+      "language": "English",
+      "question": "What is the previous medical history of PAT000001?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Mrunal Chavan (PAT000001) has these recorded diagnoses: Fatty (change of) liver, not elsewhere classified (NAFLD) (first recorded 2006-01-07); Burn of unspecified body region, unspecified degree (first recorded 2008-11-03); Iron deficiency anaemia, unspecified (first recorded 2017-10-03); Vitamin D deficiency, unspecified (first recorded 2024-03-19); Acute pancreatitis, unspecified (first recorded 2024-08-06); Low back pain (first recorded 2025-04-02).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q002",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Which diseases has patient PAT000001 been diagnosed with?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Fatty (change of) liver, not elsewhere classified (NAFLD); Burn of unspecified body region, unspecified degree; Iron deficiency anaemia, unspecified; Vitamin D deficiency, unspecified; Acute pancreatitis, unspecified; Low back pain",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q003",
+      "category": "Patient History",
+      "language": "English",
+      "question": "When was PAT000001 first registered at the hospital?",
+      "patient_id": "PAT000001",
+      "expected_answer": "2006-01-07",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q004",
+      "category": "Patient History",
+      "language": "English",
+      "question": "How many times has PAT000001 visited the hospital?",
+      "patient_id": "PAT000001",
+      "expected_answer": "19 encounters (from 2006-01-07 to 2025-07-26).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q005",
+      "category": "Patient History",
+      "language": "English",
+      "question": "What was PAT000001's last hospital visit?",
+      "patient_id": "PAT000001",
+      "expected_answer": "2025-07-26: Follow-up in Gastroenterology for Fatty (change of) liver, not elsewhere classified (NAFLD) (status: Improving; encounter ENC00000019).",
+      "evidence": [
+        "ENC00000019"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q006",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT000001 have any chronic diseases?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Yes: Fatty (change of) liver, not elsewhere classified (NAFLD) (since 2006)",
+      "evidence": [
+        "medical_history.csv",
+        "diagnoses.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q007",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT000001 have any known allergies?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No known allergies are recorded.",
+      "evidence": [
+        "patient_allergies.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q008",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "Which conditions are currently active for PAT000001?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Fatty (change of) liver, not elsewhere classified (NAFLD)",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q009",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "What diseases were newly diagnosed for PAT000001 during 2017?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Iron deficiency anaemia, unspecified",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q010",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "Has PAT000001 ever been diagnosed with hypertension?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No, hypertension is not recorded.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q011",
+      "category": "Treatment",
+      "language": "English",
+      "question": "What medications is PAT000001 currently taking?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No active medications are recorded.",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q012",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Has any medication been discontinued or changed for PAT000001?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No.",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q013",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Which medications has PAT000001 taken previously?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Vitamin E capsule; Paracetamol tablet; Cefalexin capsule; Ferrous sulphate tablet 200 mg (60 mg; Cholecalciferol sachet; Calcium carbonate + vitamin D3 tablet 500 mg +; Pantoprazole tablet; Ondansetron tablet; Thiocolchicoside capsule",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q014",
+      "category": "Complex",
+      "language": "English",
+      "question": "Summarize the complete medical history of PAT000001.",
+      "patient_id": "PAT000001",
+      "expected_answer": "Mrunal Chavan (PAT000001), female, born 1940-08-02, registered on 2006-01-07. 19 hospital encounters between 2006-01-07 and 2025-07-26, including 1 admission(s) and 0 operation(s). Chronic conditions: Fatty (change of) liver, not elsewhere classified (NAFLD) (first recorded 2006, improving). Acute / episodic illnesses: Burn of unspecified body region, unspecified degree (2008); Iron deficiency anaemia, unspecified (2017); Vitamin D deficiency, unspecified (2024); Acute pancreatitis, unspecified (2024); Low back pain (2025). Current status: Active.",
+      "evidence": [
+        "patient_index.csv",
+        "medical_history.csv",
+        "surgeries.csv",
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q015",
+      "category": "Complex",
+      "language": "English",
+      "question": "What were the major health changes for PAT000001 over the last 10 years?",
+      "patient_id": "PAT000001",
+      "expected_answer": "2017-10-03: Iron deficiency anaemia, unspecified; 2024-03-19: Vitamin D deficiency, unspecified; 2024-08-06: Acute pancreatitis, unspecified; 2025-04-02: Low back pain; admissions: 1",
+      "evidence": [
+        "medical_history.csv",
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q016",
+      "category": "Complex",
+      "language": "English",
+      "question": "Which diseases were diagnosed more than once for PAT000001?",
+      "patient_id": "PAT000001",
+      "expected_answer": "None - no acute illness recurred.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q017",
+      "category": "Complex",
+      "language": "English",
+      "question": "Did PAT000001's treatment change over time?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No recorded changes to long-term medication.",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q018",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Has PAT000001 undergone any surgery?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No surgery is recorded.",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q019",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "How many times was PAT000001 admitted to the hospital?",
+      "patient_id": "PAT000001",
+      "expected_answer": "1 admission(s).",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q020",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was the reason for PAT000001's last admission?",
+      "patient_id": "PAT000001",
+      "expected_answer": "2024-08-06: Acute pancreatitis, unspecified (K85.9) - presenting complaint: Abdominal pain and vomiting for 2 days.",
+      "evidence": [
+        "ADM0000001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q021",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was PAT000001's condition at discharge after the last admission?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Improved, stable (Discharged).",
+      "evidence": [
+        "ADM0000001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q022",
+      "category": "Complex",
+      "language": "English",
+      "question": "What was PAT000001's condition before the last hospitalization?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Last visit before admission was on 2024-03-19 (OPD, Vitamin D deficiency, unspecified, status: Active).",
+      "evidence": [
+        "ENC00000015"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q023",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "Was PAT000001 ever admitted to the ICU?",
+      "patient_id": "PAT000001",
+      "expected_answer": "No ICU admission recorded.",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q024",
+      "category": "Mortality",
+      "language": "English",
+      "question": "Is PAT000001 alive or deceased?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Alive - status Active.",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q025",
+      "category": "Patient History",
+      "language": "Hinglish",
+      "question": "PAT000001 ki medical history kya hai?",
+      "patient_id": "PAT000001",
+      "expected_answer": "Diagnoses: Fatty (change of) liver, not elsewhere classified (NAFLD) (2006); Burn of unspecified body region, unspecified degree (2008); Iron deficiency anaemia, unspecified (2017); Vitamin D deficiency, unspecified (2024); Acute pancreatitis, unspecified (2024); Low back pain (2025). (Reply in Hinglish.)",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q026",
+      "category": "Patient History",
+      "language": "Hindi",
+      "question": "PAT000001 पहली बार अस्पताल में कब रजिस्टर हुए थे?",
+      "patient_id": "PAT000001",
+      "expected_answer": "2006-01-07 (उत्तर हिंदी में)",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q027",
+      "category": "Patient History",
+      "language": "English",
+      "question": "What is the previous medical history of PAT005271?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Smita Jagtap (PAT005271) has these recorded diagnoses: Hypothyroidism, unspecified (first recorded 2015-05-25); Type 1 diabetes mellitus without complications (first recorded 2016-09-15); Low back pain (first recorded 2018-03-25); Irritable bowel syndrome without diarrhoea (first recorded 2019-03-23); Fracture of lower end of radius (first recorded 2019-10-23).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q028",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Which diseases has patient PAT005271 been diagnosed with?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Hypothyroidism, unspecified; Type 1 diabetes mellitus without complications; Low back pain; Irritable bowel syndrome without diarrhoea; Fracture of lower end of radius",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q029",
+      "category": "Patient History",
+      "language": "English",
+      "question": "When was PAT005271 first registered at the hospital?",
+      "patient_id": "PAT005271",
+      "expected_answer": "2015-05-25",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q030",
+      "category": "Patient History",
+      "language": "English",
+      "question": "How many times has PAT005271 visited the hospital?",
+      "patient_id": "PAT005271",
+      "expected_answer": "65 encounters (from 2015-05-25 to 2026-10-20).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q031",
+      "category": "Patient History",
+      "language": "English",
+      "question": "What was PAT005271's last hospital visit?",
+      "patient_id": "PAT005271",
+      "expected_answer": "2026-10-20: Follow-up in Endocrinology for Hypothyroidism, unspecified (status: Stable on treatment; encounter ENC00096712).",
+      "evidence": [
+        "ENC00096712"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q032",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT005271 have any chronic diseases?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Yes: Hypothyroidism, unspecified (since 2015); Type 1 diabetes mellitus without complications (since 2016); Irritable bowel syndrome without diarrhoea (since 2019)",
+      "evidence": [
+        "medical_history.csv",
+        "diagnoses.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q033",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT005271 have any known allergies?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Yes: Latex (Contact dermatitis, moderate, Active)",
+      "evidence": [
+        "patient_allergies.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q034",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "Which conditions are currently active for PAT005271?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Hypothyroidism, unspecified; Type 1 diabetes mellitus without complications; Irritable bowel syndrome without diarrhoea",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q035",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "What diseases were newly diagnosed for PAT005271 during 2021?",
+      "patient_id": "PAT005271",
+      "expected_answer": "No new diagnosis was recorded in 2021.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q036",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "Has PAT005271 ever been diagnosed with hypertension?",
+      "patient_id": "PAT005271",
+      "expected_answer": "No, hypertension is not recorded.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q037",
+      "category": "Treatment",
+      "language": "English",
+      "question": "What medications is PAT005271 currently taking?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Insulin glargine injection 100 IU/mL (Once daily at bedtime) for Type 1 diabetes mellitus without complications (E10.9); Insulin aspart injection 100 IU/mL (Three times daily) for Type 1 diabetes mellitus without complications (E10.9); Levothyroxine tablet 125 mcg (Once daily (empty stomach)) for Hypothyroidism, unspecified (E03.9)",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q038",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Has any medication been discontinued or changed for PAT005271?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Levothyroxine tablet 75 mcg - Changed on 2017-08-19: Dose increased from 75 mcg to 100 mcg (TSH above range); Levothyroxine tablet 100 mcg - Changed on 2023-12-29: Dose increased from 100 mcg to 125 mcg (TSH above range)",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q039",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Which medications has PAT005271 taken previously?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Aceclofenac tablet; Thiocolchicoside capsule; Mebeverine tablet; Cefazolin injection (surgical prophylaxis); Tramadol capsule; Paracetamol tablet; Calcium carbonate + vitamin D3 tablet 500 mg +; Levothyroxine tablet",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q040",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Which doctor prescribed Insulin glargine injection 100 IU/mL to PAT005271?",
+      "patient_id": "PAT005271",
+      "expected_answer": "DOC0070 - Dr. Shreyas Malhotra (Endocrinologist) on 2016-09-20 (RX00066985).",
+      "evidence": [
+        "RX00066985"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q041",
+      "category": "Complex",
+      "language": "English",
+      "question": "Summarize the complete medical history of PAT005271.",
+      "patient_id": "PAT005271",
+      "expected_answer": "Smita Jagtap (PAT005271), female, born 1999-04-22, registered on 2015-05-25. 65 hospital encounters between 2015-05-25 and 2026-10-20, including 2 admission(s) and 1 operation(s). Chronic conditions: Hypothyroidism, unspecified (first recorded 2015, stable on treatment); Type 1 diabetes mellitus without complications (first recorded 2016, suboptimally controlled); Irritable bowel syndrome without diarrhoea (first recorded 2019, improving). Acute / episodic illnesses: Low back pain (2018); Fracture of lower end of radius (2019). Underwent Open reduction and internal fixation (plating) of distal radius on 2019-10-24 (DOC0019 - Dr. Leena Gokhale (Orthopaedic Trauma Surgeon)); complications: none. HbA1c moved from 7.3% (2016) to 7.2% (2026). Current status: Active.",
+      "evidence": [
+        "patient_index.csv",
+        "medical_history.csv",
+        "surgeries.csv",
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q042",
+      "category": "Complex",
+      "language": "English",
+      "question": "What were the major health changes for PAT005271 over the last 10 years?",
+      "patient_id": "PAT005271",
+      "expected_answer": "2016-09-15: Type 1 diabetes mellitus without complications; 2018-03-25: Low back pain; 2019-03-23: Irritable bowel syndrome without diarrhoea; 2019-10-23: Fracture of lower end of radius; admissions: 2",
+      "evidence": [
+        "medical_history.csv",
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q043",
+      "category": "Complex",
+      "language": "English",
+      "question": "Which diseases were diagnosed more than once for PAT005271?",
+      "patient_id": "PAT005271",
+      "expected_answer": "None - no acute illness recurred.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q044",
+      "category": "Complex",
+      "language": "English",
+      "question": "Did PAT005271's treatment change over time?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Yes: 2017-08-19: Levothyroxine tablet 75 mcg changed (Dose increased from 75 mcg to 100 mcg (TSH above range)); 2023-12-29: Levothyroxine tablet 100 mcg changed (Dose increased from 100 mcg to 125 mcg (TSH above range))",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q045",
+      "category": "Complex",
+      "language": "English",
+      "question": "Compare PAT005271's HbA1c levels over different years.",
+      "patient_id": "PAT005271",
+      "expected_answer": "Latest HbA1c per year: 2016: 7.3%, 2017: 8.3%, 2018: 7.4%, 2019: 8.5%, 2020: 9.1%, 2021: 7.7%, 2022: 8.0%, 2023: 9.4%, 2024: 9.0%, 2025: 8.6%, 2026: 7.2%. First 7.3% on 2016-09-20, latest 7.2% on 2026-09-18.",
+      "evidence": [
+        "lab_reports.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q046",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "When was PAT005271 diagnosed with diabetes?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Type 1 diabetes mellitus without complications first recorded on 2016-09-15 (onset date 2016-09-15).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q047",
+      "category": "Complex",
+      "language": "Hinglish",
+      "question": "PAT005271 ka sugar control kaisa raha hai saalon mein?",
+      "patient_id": "PAT005271",
+      "expected_answer": "HbA1c trend: 2025: 9.2%, 2025: 9.2%, 2025: 8.6%, 2026: 9.1%, 2026: 7.6%, 2026: 7.2%. (Answer in Hinglish/Hindi.)",
+      "evidence": [
+        "lab_reports.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q048",
+      "category": "Diagnosis",
+      "language": "Telugu",
+      "question": "PAT005271 కి షుగర్ వ్యాధి ఎప్పుడు నిర్ధారణ అయింది?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Type 1 diabetes mellitus without complications - 2016-09-15 (జవాబు తెలుగులో)",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q049",
+      "category": "Treatment",
+      "language": "Hinglish",
+      "question": "PAT005271 abhi kaun si dawaiyan le rahe hain?",
+      "patient_id": "PAT005271",
+      "expected_answer": "Insulin glargine injection 100 IU/mL; Insulin aspart injection 100 IU/mL; Levothyroxine tablet 125 mcg. (Reply in Hinglish.)",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q050",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Has PAT002078 undergone any surgery?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Yes, 4 operation(s).",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q051",
+      "category": "Surgery",
+      "language": "English",
+      "question": "What operations has PAT002078 undergone?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Percutaneous nephrolithotomy (PCNL) on 2015-04-09; Lower segment caesarean section on 2016-01-22; Laparoscopic appendectomy on 2019-09-11; Lower segment caesarean section on 2024-06-03",
+      "evidence": [
+        "SRG0000660",
+        "SRG0000661",
+        "SRG0000662",
+        "SRG0000663"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q052",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Who performed PAT002078's most recent operation?",
+      "patient_id": "PAT002078",
+      "expected_answer": "DOC0033 - Dr. Sudhir Nair (Obstetrician & Gynaecologist) performed Lower segment caesarean section on 2024-06-03.",
+      "evidence": [
+        "SRG0000663"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q053",
+      "category": "Surgery",
+      "language": "English",
+      "question": "When was PAT002078's first operation performed?",
+      "patient_id": "PAT002078",
+      "expected_answer": "2015-04-09 (Percutaneous nephrolithotomy (PCNL)).",
+      "evidence": [
+        "SRG0000660"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q054",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Were there any postoperative complications for PAT002078?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Lower segment caesarean section (2024-06-03): Post-partum haemorrhage",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q055",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "How many times was PAT002078 admitted to the hospital?",
+      "patient_id": "PAT002078",
+      "expected_answer": "5 admission(s).",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q056",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was the reason for PAT002078's last admission?",
+      "patient_id": "PAT002078",
+      "expected_answer": "2024-06-03: Single delivery by caesarean section (O82.9) - presenting complaint: Labour pains at term pregnancy.",
+      "evidence": [
+        "ADM0002555"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q057",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was PAT002078's condition at discharge after the last admission?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Improved, stable (Discharged).",
+      "evidence": [
+        "ADM0002555"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q058",
+      "category": "Complex",
+      "language": "English",
+      "question": "What was PAT002078's condition before the last hospitalization?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Last visit before admission was on 2024-05-15 (Antenatal Visit, Supervision of normal pregnancy, unspecified, status: Ongoing pregnancy - normal progress).",
+      "evidence": [
+        "ENC00039782"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q059",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "Was PAT002078 ever admitted to the ICU?",
+      "patient_id": "PAT002078",
+      "expected_answer": "No ICU admission recorded.",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q060",
+      "category": "Complex",
+      "language": "English",
+      "question": "Did PAT002078 develop any complications after surgery?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Yes - Post-partum haemorrhage after Lower segment caesarean section (2024-06-03)",
+      "evidence": [
+        "surgeries.csv",
+        "discharge_summaries.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q061",
+      "category": "Surgery",
+      "language": "Hindi",
+      "question": "PAT002078 का ऑपरेशन किस डॉक्टर ने किया था?",
+      "patient_id": "PAT002078",
+      "expected_answer": "Percutaneous nephrolithotomy (PCNL) (2015-04-09): DOC0074 - Dr. Anand Banerjee (Urologist); Lower segment caesarean section (2016-01-22): DOC0030 - Dr. Ashutosh Pillai (Obstetrician & Gynaecologist); Laparoscopic appendectomy (2019-09-11): DOC0056 - Dr. Ajay Dixit (General & Laparoscopic Surgeon); Lower segment caesarean section (2024-06-03): DOC0033 - Dr. Sudhir Nair (Obstetrician & Gynaecologist) (उत्तर हिंदी में)",
+      "evidence": [
+        "SRG0000660",
+        "SRG0000661",
+        "SRG0000662",
+        "SRG0000663"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q062",
+      "category": "Mortality",
+      "language": "English",
+      "question": "Is PAT000018 alive or deceased?",
+      "patient_id": "PAT000018",
+      "expected_answer": "Deceased (date of death 2011-07-23).",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q063",
+      "category": "Mortality",
+      "language": "English",
+      "question": "When did PAT000018 die?",
+      "patient_id": "PAT000018",
+      "expected_answer": "2011-07-23, at age 73 (In-hospital (ICU)).",
+      "evidence": [
+        "MORT00001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q064",
+      "category": "Mortality",
+      "language": "English",
+      "question": "What was the recorded primary cause of death for PAT000018?",
+      "patient_id": "PAT000018",
+      "expected_answer": "Acute hypercapnic respiratory failure due to COPD exacerbation",
+      "evidence": [
+        "MORT00001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q065",
+      "category": "Mortality",
+      "language": "English",
+      "question": "What were the contributing conditions in PAT000018's death?",
+      "patient_id": "PAT000018",
+      "expected_answer": "Chronic obstructive pulmonary disease, unspecified; Senile cataract, unspecified; Gonarthrosis [arthrosis of knee], unspecified",
+      "evidence": [
+        "MORT00001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q066",
+      "category": "Mortality",
+      "language": "Hinglish",
+      "question": "PAT000018 ki maut kaise hui?",
+      "patient_id": "PAT000018",
+      "expected_answer": "Acute hypercapnic respiratory failure due to COPD exacerbation - 2011-07-23 (In-hospital death). (Answer in Hindi/Hinglish.)",
+      "evidence": [
+        "MORT00001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q067",
+      "category": "Mortality",
+      "language": "Tamil",
+      "question": "PAT000018 எப்போது இறந்தார், காரணம் என்ன?",
+      "patient_id": "PAT000018",
+      "expected_answer": "2011-07-23: Acute hypercapnic respiratory failure due to COPD exacerbation. (பதில் தமிழில்)",
+      "evidence": [
+        "MORT00001"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q068",
+      "category": "Mortality",
+      "language": "English",
+      "question": "Is PAT000113 alive or deceased?",
+      "patient_id": "PAT000113",
+      "expected_answer": "Deceased (date of death 2010-04-17).",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q069",
+      "category": "Mortality",
+      "language": "English",
+      "question": "When did PAT000113 die?",
+      "patient_id": "PAT000113",
+      "expected_answer": "2010-04-17, at age 39 (Other healthcare facility).",
+      "evidence": [
+        "MORT00014"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q070",
+      "category": "Mortality",
+      "language": "English",
+      "question": "What was the recorded primary cause of death for PAT000113?",
+      "patient_id": "PAT000113",
+      "expected_answer": "Haemorrhagic shock due to multiple injuries (road traffic accident)",
+      "evidence": [
+        "MORT00014"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q071",
+      "category": "Mortality",
+      "language": "English",
+      "question": "What were the contributing conditions in PAT000113's death?",
+      "patient_id": "PAT000113",
+      "expected_answer": "None documented",
+      "evidence": [
+        "MORT00014"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q072",
+      "category": "Mortality",
+      "language": "Hinglish",
+      "question": "PAT000113 ki maut kaise hui?",
+      "patient_id": "PAT000113",
+      "expected_answer": "Haemorrhagic shock due to multiple injuries (road traffic accident) - 2010-04-17 (Reported (out-of-hospital) death). (Answer in Hindi/Hinglish.)",
+      "evidence": [
+        "MORT00014"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q073",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Has PAT002393 undergone any surgery?",
+      "patient_id": "PAT002393",
+      "expected_answer": "No surgery is recorded.",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q074",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "How many times was PAT002393 admitted to the hospital?",
+      "patient_id": "PAT002393",
+      "expected_answer": "9 admission(s).",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q075",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was the reason for PAT002393's last admission?",
+      "patient_id": "PAT002393",
+      "expected_answer": "2025-12-06: Acute severe asthma (status asthmaticus) (J46) - presenting complaint: Breathlessness for 7 days.",
+      "evidence": [
+        "ADM0002875"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q076",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was PAT002393's condition at discharge after the last admission?",
+      "patient_id": "PAT002393",
+      "expected_answer": "Improved, stable (Discharged).",
+      "evidence": [
+        "ADM0002875"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q077",
+      "category": "Complex",
+      "language": "English",
+      "question": "What was PAT002393's condition before the last hospitalization?",
+      "patient_id": "PAT002393",
+      "expected_answer": "Last visit before admission was on 2024-09-02 (Emergency Admission, Acute severe asthma (status asthmaticus), status: Active - admitted).",
+      "evidence": [
+        "ENC00045547"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q078",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "Was PAT002393 ever admitted to the ICU?",
+      "patient_id": "PAT002393",
+      "expected_answer": "Yes: 2010-10-21 (Acute severe asthma (status asthmaticus) (J46), 1 ICU day(s)); 2014-02-18 (Acute severe asthma (status asthmaticus) (J46), 1 ICU day(s)); 2025-12-06 (Acute severe asthma (status asthmaticus) (J46), 3 ICU day(s))",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q079",
+      "category": "Hospitalization",
+      "language": "Marathi",
+      "question": "PAT002393 ला किती वेळा रुग्णालयात दाखल केले होते?",
+      "patient_id": "PAT002393",
+      "expected_answer": "9 वेळा (9 admissions). (उत्तर मराठीत)",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q080",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Which vaccines has PAT007172 received?",
+      "patient_id": "PAT007172",
+      "expected_answer": "BCG Dose 1 (2020-02-14); OPV Birth dose (OPV-0) (2020-02-14); Hepatitis B Birth dose (2020-02-14); Pentavalent (DPT-HepB-Hib) Dose 1 (2020-03-29); OPV Dose 1 (2020-03-29); Rotavirus Dose 1 (2020-03-29); fIPV Dose 1 (2020-03-29); PCV Dose 1 (2020-03-29); Pentavalent (DPT-HepB-Hib) Dose 2 (2020-04-25); OPV Dose 2 (2020-04-25); Rotavirus Dose 2 (2020-04-25); PCV Dose 2 (2020-05-25); fIPV Dose 2 (2020-05-25); OPV Dose 3 (2020-05-25); Pentavalent (DPT-HepB-Hib) Dose 3 (2020-05-25); Rotavirus Dose 3 (2020-05-25); Measles-Rubella (MR) Dose 1 (2020-11-18); PCV Booster (2020-11-18); Vitamin A Dose 1 (2020-11-18); Measles-Rubella (MR) Dose 2 (2021-07-03); DPT Booster 1 (2021-07-03); OPV Booster (2021-07-03); Tetanus toxoid (TT) Booster (2023-01-12); Tetanus toxoid (TT) Booster (2023-04-13); DPT Booster 2 (2025-05-01)",
+      "evidence": [
+        "vaccination_records.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q081",
+      "category": "Patient History",
+      "language": "Hindi",
+      "question": "PAT007172 बच्चे को कौन-कौन से टीके लगे हैं?",
+      "patient_id": "PAT007172",
+      "expected_answer": "BCG Dose 1; OPV Birth dose (OPV-0); Hepatitis B Birth dose; Pentavalent (DPT-HepB-Hib) Dose 1; OPV Dose 1; Rotavirus Dose 1; fIPV Dose 1; PCV Dose 1; Pentavalent (DPT-HepB-Hib) Dose 2; OPV Dose 2; Rotavirus Dose 2; PCV Dose 2; fIPV Dose 2; OPV Dose 3; Pentavalent (DPT-HepB-Hib) Dose 3; Rotavirus Dose 3; Measles-Rubella (MR) Dose 1; PCV Booster; Vitamin A Dose 1; Measles-Rubella (MR) Dose 2; DPT Booster 1; OPV Booster; Tetanus toxoid (TT) Booster; DPT Booster 2 (उत्तर हिंदी में दें।)",
+      "evidence": [
+        "vaccination_records.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q082",
+      "category": "Patient History",
+      "language": "Bengali",
+      "question": "PAT007172 কোন কোন টিকা পেয়েছে?",
+      "patient_id": "PAT007172",
+      "expected_answer": "BCG Dose 1; OPV Birth dose (OPV-0); Hepatitis B Birth dose; Pentavalent (DPT-HepB-Hib) Dose 1; OPV Dose 1; Rotavirus Dose 1; fIPV Dose 1; PCV Dose 1; Pentavalent (DPT-HepB-Hib) Dose 2; OPV Dose 2; Rotavirus Dose 2; Pentavalent (DPT-HepB-Hib) Dose 3; OPV Dose 3; Rotavirus Dose 3; fIPV Dose 2; PCV Dose 2; Measles-Rubella (MR) Dose 1; PCV Booster; Vitamin A Dose 1; Measles-Rubella (MR) Dose 2; DPT Booster 1; OPV Booster; Tetanus toxoid (TT) Booster; DPT Booster 2 (উত্তর বাংলায়)",
+      "evidence": [
+        "vaccination_records.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q083",
+      "category": "Mortality",
+      "language": "English",
+      "question": "Is PAT000090 alive or deceased?",
+      "patient_id": "PAT000090",
+      "expected_answer": "Alive - status Inactive.",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q084",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT000090 have any medical problems?",
+      "patient_id": "PAT000090",
+      "expected_answer": "No disease is recorded; all visits were preventive (Routine Checkup; Vaccination).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q085",
+      "category": "Patient History",
+      "language": "English",
+      "question": "What is the previous medical history of PAT004116?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Dhara Trivedi (PAT004116) has these recorded diagnoses: Generalized anxiety disorder (first recorded 2012-07-13); Type 2 diabetes mellitus without complications (first recorded 2013-03-21); Hyperlipidaemia, unspecified (first recorded 2015-02-03); Iron deficiency anaemia, unspecified (first recorded 2015-12-06); Essential (primary) hypertension (first recorded 2016-05-28); Low back pain (first recorded 2017-04-04); Atherosclerotic heart disease (coronary artery disease) (first recorded 2017-09-22); Acute upper respiratory infection, unspecified (first recorded 2017-10-06); Type 2 diabetes mellitus with neurological complications (diabetic neuropathy) (first recorded 2019-10-25); Type 2 diabetes mellitus with renal complications (diabetic nephropathy) (first recorded 2020-12-03); Bell palsy (first recorded 2023-11-01); Alzheimer disease, unspecified (first recorded 2024-08-02).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q086",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Which diseases has patient PAT004116 been diagnosed with?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Generalized anxiety disorder; Type 2 diabetes mellitus without complications; Hyperlipidaemia, unspecified; Iron deficiency anaemia, unspecified; Essential (primary) hypertension; Low back pain; Atherosclerotic heart disease (coronary artery disease); Acute upper respiratory infection, unspecified; Type 2 diabetes mellitus with neurological complications (diabetic neuropathy); Type 2 diabetes mellitus with renal complications (diabetic nephropathy); Bell palsy; Alzheimer disease, unspecified",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q087",
+      "category": "Patient History",
+      "language": "English",
+      "question": "When was PAT004116 first registered at the hospital?",
+      "patient_id": "PAT004116",
+      "expected_answer": "2012-07-13",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q088",
+      "category": "Patient History",
+      "language": "English",
+      "question": "How many times has PAT004116 visited the hospital?",
+      "patient_id": "PAT004116",
+      "expected_answer": "36 encounters (from 2012-07-13 to 2026-07-17).",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q089",
+      "category": "Patient History",
+      "language": "English",
+      "question": "What was PAT004116's last hospital visit?",
+      "patient_id": "PAT004116",
+      "expected_answer": "2026-07-17: Follow-up in Psychiatry for Generalized anxiety disorder (status: Improving; encounter ENC00076980).",
+      "evidence": [
+        "ENC00076980"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q090",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT004116 have any chronic diseases?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Yes: Generalized anxiety disorder (since 2012); Type 2 diabetes mellitus without complications (since 2013); Hyperlipidaemia, unspecified (since 2015); Essential (primary) hypertension (since 2016); Atherosclerotic heart disease (coronary artery disease) (since 2017); Type 2 diabetes mellitus with neurological complications (diabetic neuropathy) (since 2019); Type 2 diabetes mellitus with renal complications (diabetic nephropathy) (since 2020); Alzheimer disease, unspecified (since 2024)",
+      "evidence": [
+        "medical_history.csv",
+        "diagnoses.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q091",
+      "category": "Patient History",
+      "language": "English",
+      "question": "Does PAT004116 have any known allergies?",
+      "patient_id": "PAT004116",
+      "expected_answer": "No known allergies are recorded.",
+      "evidence": [
+        "patient_allergies.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q092",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "Which conditions are currently active for PAT004116?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Generalized anxiety disorder; Type 2 diabetes mellitus without complications; Hyperlipidaemia, unspecified; Essential (primary) hypertension; Atherosclerotic heart disease (coronary artery disease); Type 2 diabetes mellitus with neurological complications (diabetic neuropathy); Type 2 diabetes mellitus with renal complications (diabetic nephropathy); Alzheimer disease, unspecified",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q093",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "What diseases were newly diagnosed for PAT004116 during 2020?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Type 2 diabetes mellitus with renal complications (diabetic nephropathy)",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q094",
+      "category": "Diagnosis",
+      "language": "English",
+      "question": "Has PAT004116 ever been diagnosed with hypertension?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Yes - essential hypertension first recorded on 2016-05-28.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q095",
+      "category": "Treatment",
+      "language": "English",
+      "question": "What medications is PAT004116 currently taking?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Escitalopram tablet 10 mg (Once daily) for Generalized anxiety disorder (F41.1); Telmisartan tablet 40 mg (Once daily) for Essential (primary) hypertension (I10); Nitroglycerin sublingual tablet 0.5 mg (As needed for chest pain) for Atherosclerotic heart disease (coronary artery disease) (I25.1); Metoprolol succinate ER tablet 25 mg (Once daily) for Atherosclerotic heart disease (coronary artery disease) (I25.1); Atorvastatin tablet 40 mg (Once daily at night) for Atherosclerotic heart disease (coronary artery disease) (I25.1); Aspirin tablet (low dose) 75 mg (Once daily after lunch) for Atherosclerotic heart disease (coronary artery disease) (I25.1); Metformin SR tablet 1000 mg (Twice daily) for Type 2 diabetes mellitus without complications (E11.9); Pregabalin capsule 75 mg (Once daily at night) for Type 2 diabetes mellitus with neurological complications (diabetic neuropathy) (E11.4); Glimepiride tablet 1 mg (Once daily) for Type 2 diabetes mellitus without complications (E11.9); Donepezil tablet 5 mg (Once daily at night) for Alzheimer disease, unspecified (G30.9)",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q096",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Has any medication been discontinued or changed for PAT004116?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Metformin tablet 500 mg - Changed on 2018-06-08: Dose increased to metformin 1000 mg (HbA1c above target); Atorvastatin tablet 10 mg - Changed on 2017-09-22: Dose increased to atorvastatin 40 mg for coronary artery disease",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q097",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Which medications has PAT004116 taken previously?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Ferrous sulphate tablet 200 mg (60 mg; Aceclofenac tablet; Thiocolchicoside capsule; Paracetamol tablet; Levocetirizine tablet; Methylcobalamin tablet; Acyclovir tablet; Prednisolone tablet; Metformin tablet; Atorvastatin tablet",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q098",
+      "category": "Treatment",
+      "language": "English",
+      "question": "Which doctor prescribed Escitalopram tablet 10 mg to PAT004116?",
+      "patient_id": "PAT004116",
+      "expected_answer": "DOC0050 - Dr. Lakshmi Karmarkar (Psychiatrist) on 2012-07-13 (RX00053573).",
+      "evidence": [
+        "RX00053573"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q099",
+      "category": "Complex",
+      "language": "English",
+      "question": "Summarize the complete medical history of PAT004116.",
+      "patient_id": "PAT004116",
+      "expected_answer": "Dhara Trivedi (PAT004116), female, born 1947-08-28, registered on 2012-07-13. 36 hospital encounters between 2012-07-13 and 2026-07-17, including 0 admission(s) and 0 operation(s). Chronic conditions: Generalized anxiety disorder (first recorded 2012, improving); Type 2 diabetes mellitus without complications (first recorded 2013, controlled); Hyperlipidaemia, unspecified (first recorded 2015, stable); Essential (primary) hypertension (first recorded 2016, controlled); Atherosclerotic heart disease (coronary artery disease) (first recorded 2017, improving); Type 2 diabetes mellitus with neurological complications (diabetic neuropathy) (first recorded 2019, suboptimally controlled); Type 2 diabetes mellitus with renal complications (diabetic nephropathy) (first recorded 2020, uncontrolled); Alzheimer disease, unspecified (first recorded 2024, improving). Acute / episodic illnesses: Iron deficiency anaemia, unspecified (2015); Low back pain (2017); Acute upper respiratory infection, unspecified (2017); Bell palsy (2023). HbA1c moved from 9.2% (2013) to 7.2% (2023). Current status: Active.",
+      "evidence": [
+        "patient_index.csv",
+        "medical_history.csv",
+        "surgeries.csv",
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q100",
+      "category": "Complex",
+      "language": "English",
+      "question": "What were the major health changes for PAT004116 over the last 10 years?",
+      "patient_id": "PAT004116",
+      "expected_answer": "2016-05-28: Essential (primary) hypertension; 2017-04-04: Low back pain; 2017-09-22: Atherosclerotic heart disease (coronary artery disease); 2017-10-06: Acute upper respiratory infection, unspecified; 2019-10-25: Type 2 diabetes mellitus with neurological complications (diabetic neuropathy); 2020-12-03: Type 2 diabetes mellitus with renal complications (diabetic nephropathy); 2023-11-01: Bell palsy; 2024-08-02: Alzheimer disease, unspecified; admissions: 0",
+      "evidence": [
+        "medical_history.csv",
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q101",
+      "category": "Complex",
+      "language": "English",
+      "question": "Which diseases were diagnosed more than once for PAT004116?",
+      "patient_id": "PAT004116",
+      "expected_answer": "None - no acute illness recurred.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q102",
+      "category": "Complex",
+      "language": "English",
+      "question": "Did PAT004116's treatment change over time?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Yes: 2018-06-08: Metformin tablet 500 mg changed (Dose increased to metformin 1000 mg (HbA1c above target)); 2017-09-22: Atorvastatin tablet 10 mg changed (Dose increased to atorvastatin 40 mg for coronary artery disease)",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q103",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Has PAT004116 undergone any surgery?",
+      "patient_id": "PAT004116",
+      "expected_answer": "No surgery is recorded.",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q104",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "How many times was PAT004116 admitted to the hospital?",
+      "patient_id": "PAT004116",
+      "expected_answer": "0 admission(s).",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q105",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "Was PAT004116 ever admitted to the ICU?",
+      "patient_id": "PAT004116",
+      "expected_answer": "No ICU admission recorded.",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q106",
+      "category": "Patient History",
+      "language": "Marathi",
+      "question": "PAT004116 चे सध्याचे आजार कोणते आहेत?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Generalized anxiety disorder; Type 2 diabetes mellitus without complications; Hyperlipidaemia, unspecified; Essential (primary) hypertension; Atherosclerotic heart disease (coronary artery disease); Type 2 diabetes mellitus with neurological complications (diabetic neuropathy); Type 2 diabetes mellitus with renal complications (diabetic nephropathy); Alzheimer disease, unspecified (उत्तर मराठीत द्या.)",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q107",
+      "category": "Treatment",
+      "language": "Tamil",
+      "question": "PAT004116 இப்போது என்ன மருந்துகள் சாப்பிடுகிறார்?",
+      "patient_id": "PAT004116",
+      "expected_answer": "Escitalopram tablet 10 mg; Telmisartan tablet 40 mg; Nitroglycerin sublingual tablet 0.5 mg; Metoprolol succinate ER tablet 25 mg; Atorvastatin tablet 40 mg; Aspirin tablet (low dose) 75 mg; Metformin SR tablet 1000 mg; Pregabalin capsule 75 mg; Glimepiride tablet 1 mg; Donepezil tablet 5 mg (பதில் தமிழில்.)",
+      "evidence": [
+        "medications.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q108",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Has PAT000028 undergone any surgery?",
+      "patient_id": "PAT000028",
+      "expected_answer": "Yes, 3 operation(s).",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q109",
+      "category": "Surgery",
+      "language": "English",
+      "question": "What operations has PAT000028 undergone?",
+      "patient_id": "PAT000028",
+      "expected_answer": "Inguinal hernia mesh repair on 2006-11-13; Coronary angioplasty with drug-eluting stent (PTCA) on 2009-03-04; Coronary angioplasty with drug-eluting stent (PTCA) on 2013-07-02",
+      "evidence": [
+        "SRG0000007",
+        "SRG0000008",
+        "SRG0000009"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q110",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Who performed PAT000028's most recent operation?",
+      "patient_id": "PAT000028",
+      "expected_answer": "DOC0009 - Dr. Sudhir Kulkarni (Interventional Cardiologist) performed Coronary angioplasty with drug-eluting stent (PTCA) on 2013-07-02.",
+      "evidence": [
+        "SRG0000009"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q111",
+      "category": "Surgery",
+      "language": "English",
+      "question": "When was PAT000028's first operation performed?",
+      "patient_id": "PAT000028",
+      "expected_answer": "2006-11-13 (Inguinal hernia mesh repair).",
+      "evidence": [
+        "SRG0000007"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q112",
+      "category": "Surgery",
+      "language": "English",
+      "question": "Were there any postoperative complications for PAT000028?",
+      "patient_id": "PAT000028",
+      "expected_answer": "No - all operations were uncomplicated.",
+      "evidence": [
+        "surgeries.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q113",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "How many times was PAT000028 admitted to the hospital?",
+      "patient_id": "PAT000028",
+      "expected_answer": "3 admission(s).",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q114",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was the reason for PAT000028's last admission?",
+      "patient_id": "PAT000028",
+      "expected_answer": "2013-07-02: Acute myocardial infarction (I21.9) - presenting complaint: Chest pain and breathlessness for 1 day.",
+      "evidence": [
+        "ADM0000030"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q115",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "What was PAT000028's condition at discharge after the last admission?",
+      "patient_id": "PAT000028",
+      "expected_answer": "Improved, stable (Discharged).",
+      "evidence": [
+        "ADM0000030"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q116",
+      "category": "Complex",
+      "language": "English",
+      "question": "What was PAT000028's condition before the last hospitalization?",
+      "patient_id": "PAT000028",
+      "expected_answer": "Last visit before admission was on 2012-07-23 (Follow-up, Atherosclerotic heart disease (coronary artery disease), status: Stable).",
+      "evidence": [
+        "ENC00000400"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q117",
+      "category": "Hospitalization",
+      "language": "English",
+      "question": "Was PAT000028 ever admitted to the ICU?",
+      "patient_id": "PAT000028",
+      "expected_answer": "Yes: 2013-07-02 (Acute myocardial infarction (I21.9), 4 ICU day(s))",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q118",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What are the hospital's visiting hours?",
+      "patient_id": null,
+      "expected_answer": "general ward: 11:00-13:00 and 17:00-19:00 (2 visitors at a time); private room: 10:00-20:00 (1 attendant may stay overnight); icu: 12:00-12:30 and 18:00-18:30 (1 visitor at a time, no children under 12); maternity ward: 11:00-13:00 and 17:00-19:00 (husband/mother allowed anytime); notes: Visitor passes are issued at reception. Visiting may be restricted during infection outbreaks.",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q119",
+      "category": "Hospital Information",
+      "language": "Hindi",
+      "question": "अस्पताल में मरीज़ से मिलने का समय क्या है?",
+      "patient_id": null,
+      "expected_answer": "जनरल वार्ड: सुबह 11 से 1 और शाम 5 से 7 बजे; आईसीयू: दोपहर 12:00-12:30 और शाम 6:00-6:30 (एक समय में एक व्यक्ति)।",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q120",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the cardiologist's consultation fee?",
+      "patient_id": null,
+      "expected_answer": "Dr. Sudhir Kulkarni (Interventional Cardiologist): ₹1550; Dr. Rajiv Desai (Clinical Cardiologist): ₹1300; Dr. Pradeep Limaye (Interventional Cardiologist): ₹1050; Dr. Pallavi Kapoor (Clinical Cardiologist): ₹1000; Dr. Ajay Deshpande (Interventional Cardiologist): ₹1100",
+      "evidence": [
+        "doctors.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q121",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "Which doctors are available on Monday?",
+      "patient_id": null,
+      "expected_answer": "72 doctors: Dr. Supriya Pillai (General Medicine, 11:00-15:00); Dr. Kiran Dixit (General Medicine, 09:30-13:30); Dr. Raghav Bhide (General Medicine, 09:00-13:00); Dr. Nazneen Mhatre (General Medicine, 10:00-14:00); Dr. Sheetal Limaye (General Medicine, 09:00-13:00); Dr. Nikhil Sharma (General Medicine, 10:30-14:00); Dr. Sudhir Joshi (General Medicine, 09:00-13:00); Dr. Rajiv Desai (Cardiology, 09:00-13:00); Dr. Pradeep Limaye (Cardiology, 10:00-14:00); Dr. Pallavi Kapoor (Cardiology, 11:00-15:00); Dr. Ajay Deshpande (Cardiology, 10:00-14:00); Dr. Rohit Mhatre (Neurology, 10:30-14:00); Dr. Tejas Bapat (Neurology, 09:00-13:00); Dr. Pradeep Rao (Neurology, 11:00-15:00); Dr. Arvind Mhatre (Neurology, 09:00-13:00); Dr. Leena Gokhale (Orthopedics, 09:00-13:00); Dr. Manish Sen (Orthopedics, 09:30-13:30); Dr. Rohini Shah (Orthopedics, 11:00-15:00); Dr. Gayatri Joshi (Pediatrics, 09:00-13:00); Dr. Pallavi Sharma (Pediatrics, 10:00-14:00); Dr. Ashutosh Agashe (Pediatrics, 09:00-13:00); Dr. Farhan Rao (Pediatrics, 10:30-14:00); Dr. Girish Ranade (Pediatrics, 10:00-14:00); Dr. Nikhil Nair (Obstetrics & Gynecology, 11:00-15:00); Dr. Ashutosh Pillai (Obstetrics & Gynecology, 10:30-14:00); Dr. Asmita Joshi (Obstetrics & Gynecology, 10:30-14:00); Dr. Kalpana Shah (Obstetrics & Gynecology, 09:30-13:30); Dr. Sudhir Nair (Obstetrics & Gynecology, 10:30-14:00); Dr. Madhavi Iyer (Dermatology, 11:00-15:00); Dr. Madhavi Sharma (Dermatology, 10:00-14:00); Dr. Shalaka Dixit (Dermatology, 10:00-14:00); Dr. Anjali Apte (Oncology, 10:30-14:00); Dr. Rajiv Chitale (Oncology, 10:30-14:00); Dr. Abhay Agashe (Gastroenterology, 11:00-15:00); Dr. Girish Desai (Gastroenterology, 09:00-13:00); Dr. Pallavi Pillai (Gastroenterology, 09:00-13:00); Dr. Harshad Agashe (Nephrology, 11:00-15:00); Dr. Rohit Reddy (Nephrology, 10:30-14:00); Dr. Shirin Rao (Nephrology, 11:00-15:00); Dr. Mihir Banerjee (Pulmonology, 09:30-13:30); Dr. Nikhil Iyer (Pulmonology, 09:00-13:00); Dr. Meera Sathe (Pulmonology, 10:00-14:00); Dr. Lakshmi Karmarkar (Psychiatry, 11:00-15:00); Dr. Supriya Chitale (Psychiatry, 09:00-13:00); Dr. Meera Malhotra (General Surgery, 09:00-13:00); Dr. Raghav Mhatre (General Surgery, 10:30-14:00); Dr. Ajay Dixit (General Surgery, 10:00-14:00); Dr. Nazneen Deshpande (General Surgery, 10:00-14:00); Dr. Supriya Mhatre (Emergency Medicine, 00:00-23:59); Dr. Harshad Mehta (Emergency Medicine, 00:00-23:59); Dr. Manish Banerjee (Emergency Medicine, 00:00-23:59); Dr. Sunil Oak (Emergency Medicine, 00:00-23:59); Dr. Tejas Vaidya (Emergency Medicine, 00:00-23:59); Dr. Sunil Bhide (Emergency Medicine, 00:00-23:59); Dr. Parag Sen (Ophthalmology, 10:00-14:00); Dr. Sanjay Chitale (Ophthalmology, 10:30-14:00); Dr. Lakshmi Fernandes (ENT, 09:00-13:00); Dr. Supriya Menon (ENT, 09:30-13:30); Dr. Harshad Pillai (ENT, 09:00-13:00); Dr. Shreyas Malhotra (Endocrinology, 11:00-15:00); Dr. Ashutosh Shah (Endocrinology, 09:00-13:00); Dr. Revati Khan (Endocrinology, 10:00-14:00); Dr. Anand Banerjee (Urology, 10:00-14:00); Dr. Vandana Desai (Cardiothoracic Surgery, 09:30-13:30); Dr. Gayatri Iyer (Cardiothoracic Surgery, 09:30-13:30); Dr. Archana Deshpande (Anesthesiology, 10:00-13:00); Dr. Vivek Desai (Anesthesiology, 10:00-13:00); Dr. Sudhir Bhide (Anesthesiology, 10:00-13:00); Dr. Venkat Fernandes (Anesthesiology, 10:00-13:00); Dr. Rajiv Nair (Anesthesiology, 10:00-13:00); Dr. Rohini Ranade (Radiology, 08:00-20:00); Dr. Farhan Joshi (Radiology, 08:00-20:00)",
+      "evidence": [
+        "doctors.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q122",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the general ward charge?",
+      "patient_id": null,
+      "expected_answer": "₹2,000 - ₹2,000 per day (plus nursing ₹800 - ₹800 per day).",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q123",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the ICU charge per day?",
+      "patient_id": null,
+      "expected_answer": "₹12,000 - ₹12,000",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q124",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What are the requirements before surgery?",
+      "patient_id": null,
+      "expected_answer": "A surgeon consultation and a pre-anaesthetic check-up (PAC) are mandatory 2-7 days before elective surgery. Investigations: Complete blood count; Blood sugar (and HbA1c for diabetics); Kidney function test and electrolytes; PT/INR for major surgery; ECG for patients aged 40 and above; Chest X-ray where indicated; Cardiology / physician fitness for patients with heart, lung or kidney disease. Consent: Written informed consent for surgery and anaesthesia is signed by the patient (or legal guardian for minors/incapacitated patients) after explaining risks, benefits and alternatives in the patient's language.",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q125",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What are the emergency admission rules?",
+      "patient_id": null,
+      "expected_answer": "Triage within 5 minutes of arrival; Immediate stabilisation without waiting for payment or documents; Registration by relative/attendant; Admission to ward/ICU as decided by the emergency physician and specialist",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q126",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What documents are needed for new patient registration?",
+      "patient_id": null,
+      "expected_answer": "Government photo ID (Aadhaar card, PAN card, passport, voter ID or driving licence); Address proof; Insurance card / policy copy and corporate ID (for insured patients); Previous medical records and current prescriptions; For minors: parent/guardian ID and the child's birth certificate or immunisation card",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q127",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the appointment cancellation policy?",
+      "patient_id": null,
+      "expected_answer": "Cancel at least 4 hours before the appointment for a full refund of any prepaid consultation fee. Later cancellations or no-shows are refunded 50%.",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q128",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the new patient registration fee?",
+      "patient_id": null,
+      "expected_answer": "₹300 - ₹300",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q129",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the MRI charge?",
+      "patient_id": null,
+      "expected_answer": "₹8,500 - ₹9,500",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q130",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "Which payment methods are accepted?",
+      "patient_id": null,
+      "expected_answer": "Cash; Debit/credit card; UPI; Net banking; Insurance (cashless); Demand draft",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q131",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "How does cashless insurance work?",
+      "patient_id": null,
+      "expected_answer": "Pre-authorisation request sent by the TPA desk at admission (within 24 hours for emergencies); Insurer approves an initial amount; enhancement requested if needed; Final bill sent to the insurer at discharge; Patient pays only non-payable items, deductibles and amounts above the approved limit",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q132",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "What is the ambulance number?",
+      "patient_id": null,
+      "expected_answer": "+91 00200 10102",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q133",
+      "category": "Hospital Information",
+      "language": "Marathi",
+      "question": "रुग्णालयात रुग्णांना भेटण्याची वेळ काय आहे?",
+      "patient_id": null,
+      "expected_answer": "जनरल वॉर्ड: सकाळी 11 ते 1 आणि संध्याकाळी 5 ते 7; आयसीयू: दुपारी 12:00-12:30 आणि संध्याकाळी 6:00-6:30।",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q134",
+      "category": "Hospital Information",
+      "language": "Hindi",
+      "question": "सामान्य वार्ड का एक दिन का चार्ज कितना है?",
+      "patient_id": null,
+      "expected_answer": "₹2,000 - ₹2,000 प्रति दिन (उत्तर हिंदी में)",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q135",
+      "category": "Hospital Information",
+      "language": "Hinglish",
+      "question": "Naye patient ka registration fee kitna hai?",
+      "patient_id": null,
+      "expected_answer": "₹300 - ₹300 (Reply in Hinglish.)",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q136",
+      "category": "Hospital Information",
+      "language": "Tamil",
+      "question": "இந்த மருத்துவமனையில் அவசர சிகிச்சை எப்போது கிடைக்கும்?",
+      "patient_id": null,
+      "expected_answer": "அவசர சிகிச்சைப் பிரிவு 24 மணி நேரமும் திறந்திருக்கும். ஆம்புலன்ஸுக்கு +91 00200 10102 அழைக்கவும்.",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q137",
+      "category": "Operation Schedule",
+      "language": "English",
+      "question": "Which doctors perform operations on Monday?",
+      "patient_id": null,
+      "expected_answer": "Dr. Sudhir Kulkarni (Interventional Cardiologist, 08:30-14:30); Dr. Vandana Apte (Orthopaedic & Joint Replacement Surgeon, 09:00-15:00); Dr. Rupali Karmarkar (Orthopaedic Trauma Surgeon, 08:00-14:00); Dr. Nikhil Mehta (Surgical Oncologist, 08:30-14:30); Dr. Mihir Nair (General & Laparoscopic Surgeon, 08:30-14:30); Dr. Farhan Deshpande (Ophthalmologist (Cataract & Glaucoma), 09:00-15:00); Dr. Shreyas Nair (Urologist, 09:00-15:00); Dr. Sudhir Kapoor (Urologist, 08:30-14:30)",
+      "evidence": [
+        "doctors.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q138",
+      "category": "Operation Schedule",
+      "language": "Hinglish",
+      "question": "Monday ko kaun se doctor operation karte hain?",
+      "patient_id": null,
+      "expected_answer": "Dr. Sudhir Kulkarni (Interventional Cardiologist); Dr. Vandana Apte (Orthopaedic & Joint Replacement Surgeon); Dr. Rupali Karmarkar (Orthopaedic Trauma Surgeon); Dr. Nikhil Mehta (Surgical Oncologist); Dr. Mihir Nair (General & Laparoscopic Surgeon); Dr. Farhan Deshpande (Ophthalmologist (Cataract & Glaucoma)); Dr. Shreyas Nair (Urologist); Dr. Sudhir Kapoor (Urologist) (Reply in Hinglish.)",
+      "evidence": [
+        "doctors.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q139",
+      "category": "Operation Schedule",
+      "language": "English",
+      "question": "What is the operation timing of the cardiologist?",
+      "patient_id": null,
+      "expected_answer": "Dr. Sudhir Kulkarni: Mon, Wed, Fri, 08:30-14:30 (Cath lab CATH-1); Dr. Pradeep Limaye: Wed, Fri, Sat, 08:00-14:00 (Cath lab CATH-1); Dr. Ajay Deshpande: Wed, Thu, 09:00-15:00 (Cath lab CATH-1)",
+      "evidence": [
+        "doctors.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q140",
+      "category": "Operation Schedule",
+      "language": "English",
+      "question": "Which operation theatres are available on Wednesday?",
+      "patient_id": null,
+      "expected_answer": "OT-1 (Main OT 1): General Surgery; OT-2 (Main OT 2): Orthopedics; OT-3 (Main OT 3): Oncology; OT-4 (Minor OT (Eye & ENT)): Ophthalmology; OT-5 (Main OT 5): Obstetrics & Gynecology; CATH-1 (Cardiac Catheterisation Lab): Cardiology; OT-E (Emergency OT (24x7)): All departments (emergency)",
+      "evidence": [
+        "hospital_policies.json"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q141",
+      "category": "Operation Schedule",
+      "language": "English",
+      "question": "How many operations were completed last month (October 2026)?",
+      "patient_id": null,
+      "expected_answer": "23 completed operations.",
+      "evidence": [
+        "operation_schedule.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q142",
+      "category": "Operation Schedule",
+      "language": "English",
+      "question": "What is the next scheduled operation?",
+      "patient_id": null,
+      "expected_answer": "2026-11-26 09:00-10:19: Laparoscopic cholecystectomy by Dr. Meera Malhotra in OT-1 (patient PAT008494).",
+      "evidence": [
+        "OTS0002650"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q143",
+      "category": "Operation Schedule",
+      "language": "English",
+      "question": "How many operations have been cancelled historically?",
+      "patient_id": null,
+      "expected_answer": "535 cancelled bookings.",
+      "evidence": [
+        "operation_schedule.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q144",
+      "category": "Hospital Information",
+      "language": "English",
+      "question": "Which doctors are currently on leave?",
+      "patient_id": null,
+      "expected_answer": "Dr. Pradeep Limaye (Cardiology); Dr. Nazneen Deshpande (General Surgery)",
+      "evidence": [
+        "doctors.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q145",
+      "category": "Statistics",
+      "language": "English",
+      "question": "How many patients are registered in the hospital database?",
+      "patient_id": null,
+      "expected_answer": "10000 patients.",
+      "evidence": [
+        "patient_index.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q146",
+      "category": "Statistics",
+      "language": "English",
+      "question": "How many patients are deceased?",
+      "patient_id": null,
+      "expected_answer": "738 patients.",
+      "evidence": [
+        "patient_index.csv",
+        "mortality_records.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q147",
+      "category": "Statistics",
+      "language": "English",
+      "question": "How many admissions were there in 2025?",
+      "patient_id": null,
+      "expected_answer": "713 admissions.",
+      "evidence": [
+        "admissions.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q148",
+      "category": "Statistics",
+      "language": "English",
+      "question": "How many dengue cases were recorded?",
+      "patient_id": null,
+      "expected_answer": "258 dengue episodes.",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    },
+    {
+      "id": "Q149",
+      "category": "Statistics",
+      "language": "English",
+      "question": "What are the five most common diagnoses (by encounters)?",
+      "patient_id": null,
+      "expected_answer": "Essential (primary) hypertension (9346); Type 2 diabetes mellitus without complications (8076); Supervision of normal pregnancy, unspecified (5437); Viral infection, unspecified (viral fever) (5079); Asthma, unspecified (4109)",
+      "evidence": [
+        "medical_history.csv"
+      ],
+      "answer_source": "Computed from data/knowledge files"
+    }
+  ]
+}

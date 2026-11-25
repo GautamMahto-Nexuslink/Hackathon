@@ -9,10 +9,11 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, systems
+from . import hospital
 from .knowledge import KB
 from .live import LiveBridge
 from .tools import execute_confirmed
@@ -25,15 +26,29 @@ log = logging.getLogger("saathi")
 async def lifespan(_: FastAPI):
     systems.init_db()
     await asyncio.to_thread(KB.load)
+    hospital.ensure_db_async()
     yield
 
 
 app = FastAPI(title="Saathi - Voice Knowledge & Action Agent", lifespan=lifespan)
 
 
+@app.middleware("http")
+async def no_stale_assets(request, call_next):
+    """Browsers must revalidate the UI on every load (cheap 304s via ETag) so code updates are never missed."""
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
+
+
 @app.get("/")
 async def index():
-    return FileResponse(config.WEB_DIR / "index.html")
+    html = (config.WEB_DIR / "index.html").read_text(encoding="utf-8")
+    ver = int(max((config.WEB_DIR / f).stat().st_mtime for f in ("app.js", "style.css", "worklets.js")))
+    for asset in ("/static/app.js", "/static/style.css"):
+        html = html.replace(f'"{asset}"', f'"{asset}?v={ver}"')   # versioned URLs: a new build can never hit a stale cache
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
 app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
@@ -43,7 +58,7 @@ app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
 async def health():
     return {"ok": True, "model": config.LIVE_MODEL, "credentials": config.has_credentials(),
             "backend": "vertex" if config.USE_VERTEX else "gemini-api", "chunks": len(KB.chunks),
-            "dense_retrieval": KB.dense_ok, "strict_confirm": config.STRICT_CONFIRM}
+            "dense_retrieval": KB.dense_ok, "strict_confirm": config.STRICT_CONFIRM, "hospital_db": hospital.status()}
 
 
 @app.get("/api/state")
@@ -79,7 +94,9 @@ async def ws_endpoint(ws: WebSocket):
     except (WebSocketDisconnect, json.JSONDecodeError):
         return
     bridge = LiveBridge(ws, session_id, opts)
-    await bridge.emit({"type": "hello", "session_id": session_id})
+    domain = "hospital" if opts.get("domain") == "hospital" else "plant"
+    log.info("session %s started: assistant=%s", session_id, domain)
+    await bridge.emit({"type": "hello", "session_id": session_id, "domain": domain})
     runner = asyncio.create_task(bridge.run())
 
     async def reader():

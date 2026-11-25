@@ -124,10 +124,16 @@ class KnowledgeBase:
     # ---- ingestion --------------------------------------------------------
     def load(self) -> None:
         chunks: list[Chunk] = []
+        # Only Saathi-format sources: markdown with front matter, JSON record lists carrying "source_type".
+        # Other datasets that share the folder (e.g. the synthetic hospital CSV/JSON files) are skipped.
         for p in sorted(config.KNOWLEDGE_DIR.glob("*.md")):
-            chunks += _parse_markdown(p)
+            if p.read_text(encoding="utf-8")[:4] == "---\n":
+                chunks += _parse_markdown(p)
         for p in sorted(config.KNOWLEDGE_DIR.glob("*.json")):
-            chunks += _parse_records(p)
+            with open(p, encoding="utf-8") as fh:
+                head = fh.read(600)
+            if head.lstrip().startswith("[") and '"source_type"' in head:
+                chunks += _parse_records(p)
         from . import systems  # captured notes from the field (bonus feature)
         for n in systems.list_state()["knowledge_notes"]:
             chunks.append(self._note_chunk(n))

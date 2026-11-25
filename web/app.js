@@ -35,7 +35,7 @@ async function start() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   S.ws = new WebSocket(`${proto}://${location.host}/ws`);
   S.ws.binaryType = "arraybuffer";
-  S.ws.onopen = () => S.ws.send(JSON.stringify({ profile: $("#profile").value, voice: $("#voice").value }));
+  S.ws.onopen = () => S.ws.send(JSON.stringify({ profile: $("#profile").value, voice: $("#voice").value, domain: $("#domain").value }));
   S.ws.onmessage = onMessage;
   S.ws.onclose = () => { if (S.running) stop(); setStatus("idle", "offline"); };
   S.cap.port.onmessage = onMicChunk;
@@ -118,7 +118,8 @@ function onMessage(ev) {
   const m = JSON.parse(ev.data);
   switch (m.type) {
     case "agent_audio_start": measureLatency(); break; // first audio of a new agent turn
-    case "status": setStatus(m.state, m.state === "live" ? (m.resumed ? "live · resumed" : "live") : m.state, m.message); if (m.model) $("#model").textContent = m.model; break;
+    case "hello": S.domain = m.domain; sys(`Connected to ${m.domain === "hospital" ? "Aarogya Saathi - hospital records" : "Saathi - plant maintenance"} (session ${m.session_id})`); break;
+    case "status": setStatus(m.state, m.state === "live" ? `live · ${S.domain === "hospital" ? "hospital" : "plant"}${m.resumed ? " · resumed" : ""}` : m.state, m.message); if (m.model) $("#model").textContent = m.model; break;
     case "error": setStatus("error", "error"); sys(m.message, "blocked"); break;
     case "transcript": transcript(m); break;
     case "interrupted": S.player?.port.postMessage("clear"); break;
@@ -172,12 +173,17 @@ const TOOL_LABEL = {
   search_knowledge: "Searching knowledge", get_asset_status: "CMMS asset status", check_inventory: "Checking stores",
   draft_work_order: "Drafting work order", draft_fault_log: "Drafting fault log", draft_part_reservation: "Drafting reservation",
   confirm_action: "Executing confirmed action", cancel_action: "Cancelling", capture_knowledge: "Capturing field note",
+  hospital_overview: "Hospital statistics", find_patients: "Searching patients", patient_summary: "Patient summary",
+  patient_details: "Patient records", doctor_lookup: "Doctor directory", operation_schedule: "OT schedule", hospital_policy: "Hospital policy",
 };
+const HOSPITAL_TOOLS = new Set(["hospital_overview", "find_patients", "patient_summary", "patient_details", "doctor_lookup", "operation_schedule", "hospital_policy"]);
 const toolRows = {};
 
 function toolCall(m) {
   const r = el("div", "toolrow");
-  const arg = m.args.query_en || m.args.part_query || m.args.asset_id || m.args.title || m.args.draft_id || "";
+  const arg = m.args.query_en || m.args.part_query || m.args.asset_id || m.args.title || m.args.draft_id ||
+    [m.args.patient_id, m.args.section, m.args.filter, m.args.name, m.args.department, m.args.day, m.args.year, m.args.condition, m.args.topic, m.args.status, m.args.date_from]
+      .filter(Boolean).join(" · ");
   r.innerHTML = `<b>${TOOL_LABEL[m.name] || m.name}</b> <span>${esc(arg)}</span> <span class="ms">…</span>`;
   $("#log").append(r); toolRows[m.id] = r; scrollLog();
   if (m.name === "search_knowledge") {
@@ -198,7 +204,51 @@ function toolResult(m) {
   }
   if (m.name === "search_knowledge") renderSources(m.result.results || [], m.ms);
   if (m.name === "check_inventory" || m.name === "get_asset_status") renderLookup(m);
+  if (HOSPITAL_TOOLS.has(m.name)) renderHospital(m);
 }
+
+function renderHospital(m) {
+  const box = $("#sources");
+  if (box.querySelector(".empty")) box.innerHTML = "";
+  const args = Object.entries(m.args || {}).map(([k, v]) => `${k}=${v}`).join(", ");
+  let body = JSON.stringify(m.result, null, 1);
+  if (body.length > 6000) body = body.slice(0, 6000) + "\n…";
+  const c = el("div", "src");
+  c.innerHTML = `<div class="hd"><span class="cite">DB</span><span class="stype">${esc(TOOL_LABEL[m.name] || m.name)} · ${m.ms} ms</span></div>
+    <div class="args">${esc(args)}</div>${m.result?.error ? `<div class="small" style="color:var(--bad)">${esc(m.result.error)}</div>` : ""}<pre>${esc(body)}</pre>`;
+  box.prepend(c);
+  while (box.children.length > 8) box.lastChild.remove();
+  $("#trace").innerHTML = `<div class="q"><div class="muted small">Heard intent → hospital database</div><div><code>${esc(m.name)}(${esc(args)})</code></div></div>`;
+  showTab("sources");
+}
+
+// ---------------------------------------------------------------- assistant (domain) switch
+const SCRIPTS = {
+  plant: $("#script").innerHTML,
+  hospital: `<summary>Demo script</summary><ol>
+    <li><b>Totals:</b> "How many patients have visited the hospital in total? And how many died?"</li>
+    <li><b>Hinglish, by ID:</b> "Patient number 18 ki medical history batao." Then interrupt: "ruko, unki death kaise hui?"</li>
+    <li><b>By name:</b> "Mrunal Chavan ki details chahiye." (3 patients share this name, so the agent asks which one)</li>
+    <li><b>Labs:</b> "PAT005271 ka HbA1c saal dar saal kaisa raha?"</li>
+    <li><b>Doctors / OT:</b> "Which surgeons operate on Monday?" or "What operations are scheduled next week?"</li>
+    <li><b>Policy:</b> "ICU ka ek din ka charge kitna hai?" or "What are the visiting hours?"</li></ol>`,
+};
+function applyDomain() {
+  const d = $("#domain").value;
+  $("#script").innerHTML = SCRIPTS[d];
+  $("#brandName").textContent = d === "hospital" ? "Aarogya Saathi" : "Saathi";
+  document.title = d === "hospital" ? "Aarogya Saathi · Hospital Records Voice Assistant" : "Saathi · Voice Maintenance Agent";
+  $("#tagline").textContent = d === "hospital" ? "Voice records assistant · Aranya Multispeciality Hospital (synthetic data)"
+                                               : "Voice knowledge & action agent · Vayu Auto Components";
+  try { localStorage.setItem("saathi.domain", d); } catch {}
+}
+$("#domain").onchange = () => {
+  applyDomain();
+  if (S.running) { stop(); sys("Assistant changed - tap the mic to start a new session."); }
+};
+try { const d = localStorage.getItem("saathi.domain"); if (d) $("#domain").value = d; } catch {}
+{ const qd = new URLSearchParams(location.search).get("assistant"); if (qd === "hospital" || qd === "plant") $("#domain").value = qd; }
+applyDomain();
 
 function renderSources(hits, ms) {
   const box = $("#sources");

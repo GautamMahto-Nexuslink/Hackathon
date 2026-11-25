@@ -1,0 +1,508 @@
+"""Hospital-records mode: read-only voice tools over the synthetic hospital dataset.
+
+The CSVs in data/knowledge/ (about 445 MB) are loaded once into an indexed SQLite file
+(data/hospital.db) so each tool call is a millisecond query, not a full CSV scan.
+
+Build manually:  uv run python -m server.hospital --build
+(The server also builds it in the background on first start if it is missing.)
+"""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import sys
+import threading
+import time
+from typing import Any
+
+from . import config
+
+KDIR = config.KNOWLEDGE_DIR
+DB_PATH = config.DATA_DIR / "hospital.db"
+REFERENCE_DATE = "2026-11-25"
+
+TABLES = {  # table -> columns to keep (None = all). Large free-text columns are dropped to keep the DB small.
+    "patient_index": None, "diagnoses": None, "doctors": None, "operation_schedule": None, "admissions": None, "surgeries": None,
+    "mortality_records": None, "patient_allergies": None, "family_history": None, "imaging_reports": None, "referrals": None,
+    "insurance_claims": None, "patient_procedures": None, "vaccination_records": None, "patient_relationships": None,
+    "medications": ["prescription_id", "user_id", "encounter_id", "medication_name", "strength", "frequency", "start_date", "end_date",
+                    "prescribed_by_doctor_id", "reason_for_prescription", "medication_status", "status_reason"],
+    "lab_reports": ["user_id", "encounter_id", "test_date", "test_name", "test_code", "parameter", "result_value", "unit", "reference_range",
+                    "abnormal_flag", "interpretation"],
+    "medical_history": ["user_id", "encounter_id", "visit_date", "age_at_visit", "visit_type", "department", "chief_complaint", "diagnosis",
+                        "diagnosis_code", "diagnosis_category", "disease_severity", "condition_status", "doctor_id", "encounter_status",
+                        "admission_id", "follow_up_date", "blood_pressure"],
+}
+INDEXES = ["CREATE INDEX IF NOT EXISTS ix_{t}_user ON {t}(user_id)"]
+EXTRA_INDEXES = [
+    "CREATE INDEX IF NOT EXISTS ix_mh_code ON medical_history(diagnosis_code)", "CREATE INDEX IF NOT EXISTS ix_mh_date ON medical_history(visit_date)",
+    "CREATE INDEX IF NOT EXISTS ix_lab_param ON lab_reports(user_id, parameter)", "CREATE INDEX IF NOT EXISTS ix_os_date ON operation_schedule(operation_date)",
+    "CREATE INDEX IF NOT EXISTS ix_pi_name ON patient_index(first_name, last_name)",
+]
+
+_state = {"ready": False, "building": False, "error": None}
+_lock = threading.Lock()
+_local = threading.local()
+_policies: dict | None = None
+
+
+# ---------------------------------------------------------------- database
+def dataset_present() -> bool:
+    return (KDIR / "patient_index.csv").exists() and (KDIR / "medical_history.csv").exists()
+
+
+def build_db(verbose: bool = False) -> None:
+    import pandas as pd
+
+    tmp = DB_PATH.with_suffix(".building")
+    if tmp.exists():
+        tmp.unlink()
+    con = sqlite3.connect(tmp)
+    con.execute("PRAGMA journal_mode=OFF")
+    con.execute("PRAGMA synchronous=OFF")
+    t0 = time.time()
+    for table, cols in TABLES.items():
+        first = True
+        for chunk in pd.read_csv(KDIR / f"{table}.csv", dtype=str, keep_default_na=False, usecols=cols, chunksize=100_000):
+            chunk.to_sql(table, con, if_exists="replace" if first else "append", index=False)
+            first = False
+        if "user_id" in pd.read_csv(KDIR / f"{table}.csv", nrows=1).columns:
+            con.execute(INDEXES[0].format(t=table))
+        if verbose:
+            print(f"  {table} loaded ({time.time() - t0:.0f}s)", flush=True)
+    for ix in EXTRA_INDEXES:
+        con.execute(ix)
+    con.commit()
+    con.close()
+    tmp.replace(DB_PATH)
+
+
+def ensure_db_async() -> None:
+    """Start a background build if the DB is missing (called at server startup)."""
+    if DB_PATH.exists():
+        _state["ready"] = True
+        return
+    if not dataset_present():
+        _state["error"] = "Hospital dataset not found in data/knowledge/ (run scripts/generate_hospital_data.py)."
+        return
+
+    def run():
+        _state["building"] = True
+        try:
+            build_db()
+            _state["ready"] = True
+        except Exception as e:  # noqa: BLE001
+            _state["error"] = f"Hospital DB build failed: {e}"
+        finally:
+            _state["building"] = False
+
+    threading.Thread(target=run, daemon=True, name="hospital-db-build").start()
+
+
+def status() -> dict:
+    return {"ready": _state["ready"] or DB_PATH.exists(), "building": _state["building"], "error": _state["error"]}
+
+
+def _con() -> sqlite3.Connection:
+    c = getattr(_local, "con", None)
+    if c is None:
+        c = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, check_same_thread=False)
+        c.row_factory = sqlite3.Row
+        _local.con = c
+    return c
+
+
+def q(sql: str, args: tuple = ()) -> list[dict]:
+    return [dict(r) for r in _con().execute(sql, args).fetchall()]
+
+
+def q1(sql: str, args: tuple = ()):
+    r = _con().execute(sql, args).fetchone()
+    return r[0] if r else None
+
+
+def policies() -> dict:
+    global _policies
+    if _policies is None:
+        _policies = json.loads((KDIR / "hospital_policies.json").read_text(encoding="utf-8"))
+    return _policies
+
+
+# ---------------------------------------------------------------- helpers
+def norm_pid(x: Any) -> str | None:
+    """'PAT000018', 'pat 18', 'patient 18', 'P-A-T one eight' (digits) -> PAT000018."""
+    digits = "".join(re.findall(r"\d", str(x or "")))
+    if not digits:
+        return None
+    n = int(digits)
+    return f"PAT{n:06d}" if 1 <= n <= 999_999 else None
+
+
+def _doc_names() -> dict[str, str]:
+    if not hasattr(_local, "docs"):
+        _local.docs = {r["doctor_id"]: f"{r['doctor_name']} ({r['specialization']})" for r in q("SELECT doctor_id, doctor_name, specialization FROM doctors")}
+    return _local.docs
+
+
+def _patient(pid: str) -> dict | None:
+    r = q("SELECT * FROM patient_index WHERE user_id=?", (pid,))
+    return r[0] if r else None
+
+
+def _not_found(raw) -> dict:
+    return {"error": f"No patient found for '{raw}'. Patient IDs look like PAT000123 (10,000 patients: PAT000001-PAT010000). "
+                     "Use find_patients to search by name."}
+
+
+def _conditions(pid: str) -> list[dict]:
+    rows = q("""SELECT m.diagnosis, m.diagnosis_code, m.diagnosis_category, MIN(m.visit_date) first, MAX(m.visit_date) last, COUNT(*) n,
+                       d.chronic_or_acute chronic
+                FROM medical_history m LEFT JOIN diagnoses d ON d."ICD-10_code" = m.diagnosis_code
+                WHERE m.user_id=? AND m.diagnosis_category != 'Preventive' AND m.diagnosis_code != 'Z38.0'
+                GROUP BY m.diagnosis_code ORDER BY first""", (pid,))
+    out = []
+    for r in rows:
+        last_status = q1("SELECT condition_status FROM medical_history WHERE user_id=? AND diagnosis_code=? ORDER BY visit_date DESC LIMIT 1",
+                         (pid, r["diagnosis_code"]))
+        out.append(dict(diagnosis=r["diagnosis"], code=r["diagnosis_code"], type=r["chronic"], first_recorded=r["first"], last_recorded=r["last"],
+                        encounters=r["n"], latest_status=last_status))
+    return out
+
+
+# ---------------------------------------------------------------- tools
+def hospital_overview(year: str | None = None, condition: str | None = None) -> dict:
+    out: dict[str, Any] = {"dataset": "Synthetic data for Aranya Multispeciality Hospital (fictional), 2006-01-01 to 2026-11-25"}
+    out["patients"] = {r["patient_status"]: r["n"] for r in q("SELECT patient_status, COUNT(*) n FROM patient_index GROUP BY 1")}
+    out["patients"]["total_registered"] = q1("SELECT COUNT(*) FROM patient_index")
+    out["patients_by_gender"] = {r["gender"]: r["n"] for r in q("SELECT gender, COUNT(*) n FROM patient_index GROUP BY 1")}
+    out["total_hospital_visits_encounters"] = q1("SELECT COUNT(*) FROM medical_history")
+    out["total_admissions"] = q1("SELECT COUNT(*) FROM admissions")
+    out["total_operations"] = q1("SELECT COUNT(*) FROM surgeries")
+    out["total_deaths"] = q1("SELECT COUNT(*) FROM mortality_records")
+    out["doctors"] = {r["doctor_status"]: r["n"] for r in q("SELECT doctor_status, COUNT(*) n FROM doctors GROUP BY 1")}
+    if year:
+        y = str(year)[:4]
+        out[f"year_{y}"] = {
+            "visits": q1("SELECT COUNT(*) FROM medical_history WHERE substr(visit_date,1,4)=?", (y,)),
+            "distinct_patients_seen": q1("SELECT COUNT(DISTINCT user_id) FROM medical_history WHERE substr(visit_date,1,4)=?", (y,)),
+            "new_registrations": q1("SELECT COUNT(*) FROM patient_index WHERE substr(registration_date,1,4)=?", (y,)),
+            "admissions": q1("SELECT COUNT(*) FROM admissions WHERE substr(admission_date,1,4)=?", (y,)),
+            "operations": q1("SELECT COUNT(*) FROM surgeries WHERE substr(surgery_date,1,4)=?", (y,)),
+            "deaths": q1("SELECT COUNT(*) FROM mortality_records WHERE substr(date_of_death,1,4)=?", (y,)),
+            "top_diagnoses": q("""SELECT diagnosis, COUNT(*) visits FROM medical_history WHERE substr(visit_date,1,4)=? AND diagnosis_category!='Preventive'
+                                  GROUP BY diagnosis ORDER BY visits DESC LIMIT 5""", (y,)),
+        }
+    if condition:
+        like = f"%{condition.strip()}%"
+        codes = q("""SELECT "ICD-10_code" code, disease_name FROM diagnoses WHERE disease_name LIKE ? OR "ICD-10_code" LIKE ? OR category LIKE ?""",
+                  (like, like, like))
+        if not codes:
+            out["condition"] = {"query": condition, "error": "No matching diagnosis in the catalog"}
+        else:
+            cl = [c["code"] for c in codes]
+            ph = ",".join("?" * len(cl))
+            pts = q1(f"SELECT COUNT(DISTINCT user_id) FROM medical_history WHERE diagnosis_code IN ({ph})", tuple(cl))
+            dead = q1(f"""SELECT COUNT(DISTINCT m.user_id) FROM medical_history m JOIN patient_index p USING(user_id)
+                          WHERE m.diagnosis_code IN ({ph}) AND p.patient_status='Deceased'""", tuple(cl))
+            out["condition"] = {"query": condition, "matched_diagnoses": [c["disease_name"] for c in codes][:8],
+                                "patients_ever_diagnosed": pts, "of_whom_deceased": dead,
+                                "encounters": q1(f"SELECT COUNT(*) FROM medical_history WHERE diagnosis_code IN ({ph})", tuple(cl))}
+    return out
+
+
+def find_patients(name: str | None = None, city: str | None = None, condition: str | None = None, status: str | None = None,
+                  min_age: int | None = None, max_age: int | None = None, limit: int = 8) -> dict:
+    where, args = [], []
+    if name:
+        for part in name.strip().split()[:2]:
+            where.append("(p.first_name LIKE ? OR p.last_name LIKE ?)")
+            args += [f"{part}%", f"{part}%"]
+    if city:
+        where.append("p.city LIKE ?")
+        args.append(f"%{city}%")
+    if status:
+        where.append("p.patient_status LIKE ?")
+        args.append(f"{status}%")
+    if min_age is not None:
+        where.append("CAST(p.age AS INT) >= ?")
+        args.append(int(min_age))
+    if max_age is not None:
+        where.append("CAST(p.age AS INT) <= ?")
+        args.append(int(max_age))
+    join = ""
+    if condition:
+        join = """JOIN (SELECT DISTINCT m.user_id FROM medical_history m JOIN diagnoses d ON d."ICD-10_code"=m.diagnosis_code
+                        WHERE d.disease_name LIKE ? OR m.diagnosis_code LIKE ?) c ON c.user_id = p.user_id"""
+        args = [f"%{condition}%", f"%{condition}%"] + args
+    sql_where = ("WHERE " + " AND ".join(where)) if where else ""
+    total = q1(f"SELECT COUNT(*) FROM patient_index p {join} {sql_where}", tuple(args))
+    rows = q(f"""SELECT p.user_id, p.first_name || ' ' || p.last_name AS name, p.age, p.gender, p.city, p.patient_status, p.registration_date
+                 FROM patient_index p {join} {sql_where} ORDER BY p.user_id LIMIT ?""", tuple(args) + (min(int(limit or 8), 20),))
+    return {"total_matches": total, "showing": len(rows), "patients": rows}
+
+
+def patient_summary(patient_id: str) -> dict:
+    pid = norm_pid(patient_id)
+    p = _patient(pid) if pid else None
+    if not p:
+        return _not_found(patient_id)
+    dn = _doc_names()
+    conds = _conditions(pid)
+    visits = q1("SELECT COUNT(*) FROM medical_history WHERE user_id=?", (pid,))
+    last = q("SELECT visit_date, visit_type, department, diagnosis, condition_status FROM medical_history WHERE user_id=? ORDER BY visit_date DESC LIMIT 1", (pid,))
+    meds = q("SELECT medication_name, strength, frequency, reason_for_prescription, start_date FROM medications WHERE user_id=? AND medication_status='Active'", (pid,))
+    allergies = q("SELECT allergen, reaction, severity, current_status FROM patient_allergies WHERE user_id=?", (pid,))
+    death = q("SELECT date_of_death, age_at_death, primary_cause, death_type, place_of_death FROM mortality_records WHERE user_id=?", (pid,))
+    active = [c["diagnosis"] for c in conds if c["type"] == "Chronic" and not str(c["latest_status"]).startswith(("Resolved", "Fatal")) and p["patient_status"] != "Deceased"]
+    return {
+        "patient_id": pid, "name": f"{p['first_name']} {p['last_name']}", "gender": p["gender"], "date_of_birth": p["date_of_birth"],
+        "age": p["age"] + (" (age at death)" if p["patient_status"] == "Deceased" else ""), "blood_group": p["blood_group"], "city": f"{p['city']}, {p['state']}",
+        "preferred_language": p["preferred_language"], "status": p["patient_status"], "registered_on": p["registration_date"],
+        "primary_doctor": dn.get(p["primary_doctor_id"], p["primary_doctor_id"]), "insurance": p["insurance_provider"],
+        "total_visits": visits, "admissions": q1("SELECT COUNT(*) FROM admissions WHERE user_id=?", (pid,)),
+        "operations": q1("SELECT COUNT(*) FROM surgeries WHERE user_id=?", (pid,)),
+        "last_visit": last[0] if last else None,
+        "chronic_conditions": [f"{c['diagnosis']} (since {c['first_recorded'][:4]}, {c['latest_status']})" for c in conds if c["type"] == "Chronic"],
+        "currently_active_conditions": active,
+        "other_past_illnesses": [f"{c['diagnosis']} ({c['first_recorded'][:4]})" for c in conds if c["type"] != "Chronic"][-10:],
+        "current_medications": [f"{m['medication_name']} {m['strength']}, {m['frequency']} - for {m['reason_for_prescription']}" for m in meds],
+        "allergies": [f"{a['allergen']} ({a['reaction']}, {a['severity']}, {a['current_status']})" for a in allergies] or ["No known allergies"],
+        "death": death[0] if death else None,
+    }
+
+
+SECTIONS = ["visits", "diagnoses", "medications", "labs", "surgeries", "admissions", "allergies", "family_history", "vaccinations", "imaging",
+            "procedures", "referrals", "insurance_claims", "death", "family_members"]
+
+
+def patient_details(patient_id: str, section: str, filter: str | None = None, limit: int = 12) -> dict:  # noqa: A002
+    pid = norm_pid(patient_id)
+    p = _patient(pid) if pid else None
+    if not p:
+        return _not_found(patient_id)
+    sec = (section or "").lower().strip()
+    lim = min(int(limit or 12), 40)
+    dn = _doc_names()
+    f = (filter or "").strip()
+    out: dict[str, Any] = {"patient_id": pid, "name": f"{p['first_name']} {p['last_name']}", "section": sec}
+    if sec == "visits":
+        args: tuple = (pid,)
+        cond = ""
+        if f[:4].isdigit():
+            cond, args = " AND substr(visit_date,1,4)=?", (pid, f[:4])
+        elif f:
+            cond, args = " AND (diagnosis LIKE ? OR department LIKE ? OR visit_type LIKE ?)", (pid, f"%{f}%", f"%{f}%", f"%{f}%")
+        out["total"] = q1(f"SELECT COUNT(*) FROM medical_history WHERE user_id=?{cond}", args)
+        rows = q(f"""SELECT visit_date, visit_type, department, diagnosis, condition_status, doctor_id, chief_complaint FROM medical_history
+                    WHERE user_id=?{cond} ORDER BY visit_date DESC LIMIT ?""", args + (lim,))
+        for r in rows:
+            r["doctor"] = dn.get(r.pop("doctor_id"), "")
+        out["most_recent_first"] = rows
+        out["first_visit"] = q1("SELECT MIN(visit_date) FROM medical_history WHERE user_id=?", (pid,))
+    elif sec == "diagnoses":
+        out["conditions"] = _conditions(pid)
+    elif sec == "medications":
+        st = {"current": "Active", "active": "Active", "discontinued": "Discontinued", "changed": "Changed", "completed": "Completed", "past": "Completed"}.get(f.lower())
+        where = "AND medication_status=?" if st else ""
+        args = (pid, st) if st else (pid,)
+        rows = q(f"""SELECT medication_name, strength, frequency, start_date, end_date, medication_status, status_reason, reason_for_prescription,
+                    prescribed_by_doctor_id FROM medications WHERE user_id=? {where} ORDER BY start_date DESC LIMIT ?""", args + (lim,))
+        for r in rows:
+            r["prescribed_by"] = dn.get(r.pop("prescribed_by_doctor_id"), "")
+        out["counts_by_status"] = {r["medication_status"]: r["n"] for r in q("SELECT medication_status, COUNT(*) n FROM medications WHERE user_id=? GROUP BY 1", (pid,))}
+        out["prescriptions_most_recent_first"] = rows
+    elif sec == "labs":
+        if f:
+            rows = q("""SELECT test_date, parameter, result_value, unit, abnormal_flag, interpretation FROM lab_reports
+                        WHERE user_id=? AND (parameter LIKE ? OR test_name LIKE ? OR test_code LIKE ?) ORDER BY test_date""",
+                     (pid, f"%{f}%", f"%{f}%", f"%{f}%"))
+            out["trend_oldest_first"] = rows[-lim * 2:]
+            out["results_found"] = len(rows)
+        else:
+            out["tests_done"] = q("SELECT test_name, COUNT(DISTINCT test_date) times, MAX(test_date) latest FROM lab_reports WHERE user_id=? GROUP BY test_name ORDER BY latest DESC", (pid,))[:20]
+            out["latest_abnormal_results"] = q("""SELECT test_date, parameter, result_value, unit, interpretation FROM lab_reports
+                                                  WHERE user_id=? AND abnormal_flag NOT IN ('N') ORDER BY test_date DESC LIMIT ?""", (pid, lim))
+    elif sec == "surgeries":
+        rows = q("""SELECT surgery_date, surgery_name, reason_for_surgery, priority, surgeon_id, anesthesia_type, operation_theatre_id, start_time, end_time,
+                    complications, recovery_status FROM surgeries WHERE user_id=? ORDER BY surgery_date""", (pid,))
+        for r in rows:
+            r["surgeon"] = dn.get(r.pop("surgeon_id"), "")
+        out["operations"] = rows
+    elif sec == "admissions":
+        out["admissions"] = q("""SELECT admission_date, discharge_date, admission_type, diagnosis, department, icu_stay, icu_days, length_of_stay_days,
+                                 discharge_condition, admission_status, treatment_summary FROM admissions WHERE user_id=? ORDER BY admission_date""", (pid,))
+    elif sec == "allergies":
+        out["allergies"] = q("SELECT allergen, allergy_type, reaction, severity, diagnosis_date, current_status FROM patient_allergies WHERE user_id=?", (pid,)) or "No known allergies"
+    elif sec == "family_history":
+        out["family_history"] = q("SELECT relationship, condition, age_at_diagnosis, notes FROM family_history WHERE user_id=?", (pid,)) or "None reported"
+    elif sec == "family_members":
+        out["registered_family_members"] = q("""SELECT r.relationship, r.related_user_id, p.first_name || ' ' || p.last_name name, p.patient_status
+                                                FROM patient_relationships r JOIN patient_index p ON p.user_id=r.related_user_id WHERE r.user_id=?""", (pid,)) or "None registered"
+    elif sec == "vaccinations":
+        out["vaccinations"] = q("SELECT vaccination_date, vaccine_name, dose, source FROM vaccination_records WHERE user_id=? ORDER BY vaccination_date", (pid,))[:40]
+    elif sec == "imaging":
+        out["imaging"] = q("SELECT study_date, study_name, impression FROM imaging_reports WHERE user_id=? ORDER BY study_date DESC LIMIT ?", (pid, lim))
+    elif sec == "procedures":
+        out["procedures"] = q("SELECT procedure_date, procedure_name, outcome FROM patient_procedures WHERE user_id=? ORDER BY procedure_date DESC LIMIT ?", (pid, lim))
+    elif sec == "referrals":
+        out["referrals"] = q("SELECT referral_date, from_department, to_department, reason, referral_status FROM referrals WHERE user_id=?", (pid,))
+    elif sec == "insurance_claims":
+        out["claims"] = q("SELECT claim_date, insurance_provider, claimed_amount, approved_amount, claim_status, rejection_reason FROM insurance_claims WHERE user_id=?", (pid,))
+    elif sec == "death":
+        d = q("SELECT * FROM mortality_records WHERE user_id=?", (pid,))
+        out["death"] = d[0] if d else f"Patient is not deceased (status: {p['patient_status']})"
+    else:
+        out["error"] = f"Unknown section '{section}'. Use one of: {', '.join(SECTIONS)}"
+    return out
+
+
+DAYS = {"mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat", "sun": "Sun",
+        "monday": "Mon", "tuesday": "Tue", "wednesday": "Wed", "thursday": "Thu", "friday": "Fri", "saturday": "Sat", "sunday": "Sun"}
+
+
+def doctor_lookup(name: str | None = None, department: str | None = None, day: str | None = None, surgeons_only: bool = False,
+                  include_former: bool = False) -> dict:
+    where, args = [], []
+    if not include_former:
+        where.append("doctor_status IN ('Active','On Leave')")
+    if name:
+        where.append("doctor_name LIKE ?")
+        args.append(f"%{name.replace('Dr.', '').replace('Dr ', '').strip()}%")
+    if department:
+        where.append("(department LIKE ? OR specialization LIKE ?)")
+        args += [f"%{department}%", f"%{department}%"]
+    d = DAYS.get((day or "").strip().lower()[:9]) or DAYS.get((day or "").strip().lower()[:3])
+    if surgeons_only:
+        where.append("performs_surgery='Yes'")
+        if d:
+            where.append("operation_days LIKE ?")
+            args.append(f"%{d}%")
+    elif d:
+        where.append("availability_days LIKE ?")
+        args.append(f"%{d}%")
+    rows = q(f"""SELECT doctor_id, doctor_name, specialization, department, consultation_fee, availability_days, consultation_start_time,
+                 consultation_end_time, evening_consultation, operation_days, operation_start_time, operation_end_time, emergency_availability,
+                 doctor_status, experience_years FROM doctors {('WHERE ' + ' AND '.join(where)) if where else ''} ORDER BY department, doctor_name""", tuple(args))
+    return {"count": len(rows), "doctors": rows[:25], "note": "Consultation fee in INR. Times are 24-hour." + (" Showing first 25." if len(rows) > 25 else "")}
+
+
+def operation_schedule(date_from: str | None = None, date_to: str | None = None, doctor: str | None = None, status: str | None = None,
+                       theatre: str | None = None, patient_id: str | None = None, limit: int = 15) -> dict:
+    where, args = [], []
+    if date_from:
+        where.append("operation_date >= ?")
+        args.append(date_from[:10])
+    if date_to:
+        where.append("operation_date <= ?")
+        args.append(date_to[:10])
+    if doctor:
+        where.append("(doctor_name LIKE ? OR specialization LIKE ? OR doctor_id = ?)")
+        args += [f"%{doctor}%", f"%{doctor}%", doctor]
+    if status:
+        where.append("schedule_status LIKE ?")
+        args.append(f"%{status}%")
+    if theatre:
+        where.append("operation_theatre_id LIKE ?")
+        args.append(f"%{theatre}%")
+    if patient_id:
+        where.append("user_id = ?")
+        args.append(norm_pid(patient_id) or "")
+    w = ("WHERE " + " AND ".join(where)) if where else ""
+    total = q1(f"SELECT COUNT(*) FROM operation_schedule {w}", tuple(args))
+    by_status = {r["schedule_status"]: r["n"] for r in q(f"SELECT schedule_status, COUNT(*) n FROM operation_schedule {w} GROUP BY 1", tuple(args))}
+    rows = q(f"""SELECT operation_date, operation_start_time, operation_end_time, operation_type, doctor_name, operation_theatre_id, schedule_status,
+                 priority, user_id, remarks FROM operation_schedule {w} ORDER BY operation_date, operation_start_time LIMIT ?""",
+             tuple(args) + (min(int(limit or 15), 30),))
+    return {"reference_date_today": REFERENCE_DATE, "total": total, "by_status": by_status, "entries": rows,
+            "theatre_weekly_allocation": {k: v["weekly_allocation"] for k, v in policies()["general_information"]["operation_theatres"].items()} if theatre or not rows else None}
+
+
+POLICY_TOPICS = {
+    "visiting": ("general_information", "visiting_hours"), "hours": ("general_information", "operating_hours"), "contact": ("general_information", "contact"),
+    "address": ("general_information", "address"), "departments": ("general_information", "departments"), "beds": ("general_information", "beds"),
+    "theatre": ("general_information", "operation_theatres"), "registration": ("patient_registration", None), "appointment": ("appointment_rules", None),
+    "fee": ("fees", None), "charge": ("fees", None), "cost": ("fees", None), "price": ("fees", None), "surgery": ("operation_and_surgery_rules", None),
+    "operation": ("operation_and_surgery_rules", None), "rights": ("patient_rights_and_responsibilities", None), "privacy": ("patient_rights_and_responsibilities", None),
+    "complaint": ("patient_rights_and_responsibilities", None), "record": ("patient_rights_and_responsibilities", None), "insurance": ("insurance_and_billing", None),
+    "billing": ("insurance_and_billing", None), "payment": ("insurance_and_billing", None), "refund": ("insurance_and_billing", None),
+    "emergency": ("emergency_policies", None), "ambulance": ("emergency_policies", None),
+}
+
+
+def hospital_policy(topic: str) -> dict:
+    pol = policies()
+    t = (topic or "").lower()
+    for kw, (sec, sub) in POLICY_TOPICS.items():
+        if kw in t:
+            data = pol[sec] if sub is None else pol[sec][sub]
+            if sec == "fees" and any(k in t for k in ("ward", "room", "icu", "bed")):
+                data = {"room_charges_per_day": pol["fees"]["room_charges_per_day"], "nursing_charges_per_day": pol["fees"]["nursing_charges_per_day"]}
+            elif sec == "fees" and any(k in t for k in ("lab", "test")):
+                data = pol["fees"]["laboratory_charges"]
+            elif sec == "fees" and any(k in t for k in ("scan", "mri", "ct", "x-ray", "xray", "ultrasound", "imaging")):
+                data = pol["fees"]["imaging_charges"]
+            elif sec == "fees" and any(k in t for k in ("surgery", "operation", "package")):
+                data = pol["fees"]["surgery_package_charges"]
+            elif sec == "fees":
+                data = {k: v for k, v in pol["fees"].items() if k not in ("laboratory_charges", "surgery_package_charges", "imaging_charges")}
+            return {"topic": topic, "section": sec + (f".{sub}" if sub else ""), "data": data, "disclaimer": pol["disclaimer"]}
+    return {"topic": topic, "available_topics": sorted(set(POLICY_TOPICS)), "hospital_name": pol["general_information"]["hospital_name"]}
+
+
+# ---------------------------------------------------------------- Gemini declarations
+S, O, I, B = "STRING", "OBJECT", "INTEGER", "BOOLEAN"
+
+
+def _p(t, d, **kw):
+    return {"type": t, "description": d, **kw}
+
+
+DECLARATIONS = [
+    {"name": "hospital_overview", "description": "Hospital-wide statistics: total patients (active/inactive/deceased), total visits, admissions, operations, deaths, doctors. "
+                                                  "Optional: a year (visits, new registrations, admissions, deaths that year) and/or a condition (how many patients ever diagnosed).",
+     "parameters": {"type": O, "properties": {"year": _p(S, "Four-digit year, e.g. 2024."), "condition": _p(S, "Disease name or ICD-10 code, e.g. 'diabetes', 'dengue', 'I10'.")}}},
+    {"name": "find_patients", "description": "Search patients by name, city, diagnosis, status or age range. Returns matching patient IDs. Use when the user gives a name instead of an ID.",
+     "parameters": {"type": O, "properties": {"name": _p(S, "First and/or last name."), "city": _p(S, "City."), "condition": _p(S, "Diagnosis name or ICD-10 code."),
+                                              "status": _p(S, "Active, Inactive or Deceased."), "min_age": _p(I, "Minimum age."), "max_age": _p(I, "Maximum age."),
+                                              "limit": _p(I, "Max patients to return (default 8).")}}},
+    {"name": "patient_summary", "description": "One-call summary of a patient: demographics, status, visits count, chronic and active conditions, current medicines, allergies, last visit, death details.",
+     "parameters": {"type": O, "properties": {"patient_id": _p(S, "Patient ID like PAT000018. Spoken forms like 'patient 18' are accepted.")}, "required": ["patient_id"]}},
+    {"name": "patient_details", "description": "Detailed records for one patient. Sections: visits, diagnoses, medications, labs, surgeries, admissions, allergies, family_history, "
+                                                "family_members, vaccinations, imaging, procedures, referrals, insurance_claims, death.",
+     "parameters": {"type": O, "properties": {
+         "patient_id": _p(S, "Patient ID like PAT000018."), "section": _p(S, "Which records.", enum=SECTIONS),
+         "filter": _p(S, "Optional: for labs a test/parameter (e.g. 'HbA1c', 'creatinine', 'platelet'); for visits a year or diagnosis; for medications 'current', 'discontinued' or 'completed'."),
+         "limit": _p(I, "Max rows (default 12).")}, "required": ["patient_id", "section"]}},
+    {"name": "doctor_lookup", "description": "Find doctors by name, department/specialty or day; returns consultation fee, OPD days and timings, operation days and timings, emergency availability.",
+     "parameters": {"type": O, "properties": {"name": _p(S, "Doctor name."), "department": _p(S, "Department or specialty, e.g. 'Cardiology', 'orthopaedic'."),
+                                              "day": _p(S, "Weekday, e.g. 'Monday'."), "surgeons_only": _p(B, "True to list only doctors who operate (day then filters operation days)."),
+                                              "include_former": _p(B, "Include retired/resigned doctors.")}}},
+    {"name": "operation_schedule", "description": "Operation-theatre timetable (historical and future). Filter by date range, doctor/specialty, status "
+                                                   "(Completed, Scheduled, Cancelled, Rescheduled, Emergency Slot), theatre (OT-1..OT-5, CATH-1, OT-E) or patient. Today is 2026-11-25.",
+     "parameters": {"type": O, "properties": {"date_from": _p(S, "YYYY-MM-DD"), "date_to": _p(S, "YYYY-MM-DD"), "doctor": _p(S, "Doctor name or specialty."),
+                                              "status": _p(S, "Schedule status."), "theatre": _p(S, "Theatre ID."), "patient_id": _p(S, "Patient ID."), "limit": _p(I, "Max rows.")}}},
+    {"name": "hospital_policy", "description": "Hospital information and rules: visiting hours, contacts, registration, appointments, fees/charges (consultation, ward, ICU, lab, scans, surgery), "
+                                               "surgery rules, patient rights, insurance/billing, emergency policies, operation theatres.",
+     "parameters": {"type": O, "properties": {"topic": _p(S, "What the user asked about, e.g. 'visiting hours', 'ICU charges', 'surgery requirements'.")}, "required": ["topic"]}},
+]
+TOOL_NAMES = {d["name"] for d in DECLARATIONS}
+_FUNCS = {"hospital_overview": hospital_overview, "find_patients": find_patients, "patient_summary": patient_summary, "patient_details": patient_details,
+          "doctor_lookup": doctor_lookup, "operation_schedule": operation_schedule, "hospital_policy": hospital_policy}
+
+
+def run(name: str, args: dict) -> dict:
+    st = status()
+    if not st["ready"]:
+        return {"error": st["error"] or "The hospital database is still being prepared (about 1-2 minutes on first start). Please ask again shortly."}
+    try:
+        return _FUNCS[name](**{k: v for k, v in (args or {}).items() if v not in (None, "")})
+    except TypeError as e:
+        return {"error": f"Bad arguments for {name}: {e}"}
+
+
+if __name__ == "__main__":
+    if "--build" in sys.argv:
+        t0 = time.time()
+        build_db(verbose=True)
+        print(f"Built {DB_PATH} in {time.time() - t0:.0f}s ({DB_PATH.stat().st_size / 1e6:.0f} MB)")

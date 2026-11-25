@@ -145,3 +145,6 @@ tr.new td { background: var(--ok-soft); }
 }
 .lang:empty { display: none; }
 .preview-banner { background: var(--warn-soft); color: var(--warn); text-align: center; font-size: 12px; font-weight: 600; padding: 4px; }
+
+.src pre { white-space: pre-wrap; word-break: break-word; font: 11.5px/1.45 "JetBrains Mono", monospace; margin: 6px 0 0; max-height: 22em; overflow: auto; color: var(--ink); }
+.src .args { font: 11.5px "JetBrains Mono", monospace; color: var(--muted); }
