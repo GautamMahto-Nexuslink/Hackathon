@@ -1,7 +1,7 @@
 .venv/
 __pycache__/
 .env
-data/saathi.db*
+data/metrics.db*
 data/.cache/
 data/hospital.db
 data/hospital.building

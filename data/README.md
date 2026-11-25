@@ -46,7 +46,6 @@ The reference date is **2026-11-25**. Ages, statuses and "current" medications a
 | `chatbot_test_queries.json` | 149 | Questions with expected answers computed from the files (English plus Hindi, Hinglish, Marathi, Tamil, Telugu and Bengali) |
 | `metadata/` | — | `dataset_summary.json`, `data_dictionary.json` (every column), `generation_config.json`, `validation_report.json` |
 
-The other files in this folder (`manual_*.md`, `sop_loto.md`, `wiki_*.md`, `circular_*.md`, `tickets.json`, `shift_chat.json`) belong to the Saathi factory-maintenance demo and are unrelated to this dataset.
 
 **Keys:** `user_id` (PAT000001–PAT010000, issued in registration order) → `encounter_id` (ENC…) → `admission_id`, `prescription_id`, `lab_id`/`report_id`, `surgery_id` → `schedule_id`, `invoice_id` → `claim_id`. `metadata/data_dictionary.json` lists all relationships.
 

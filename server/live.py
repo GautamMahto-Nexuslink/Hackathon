@@ -2,12 +2,12 @@
 
 Browser streams 16 kHz PCM16 mic audio over a WebSocket; we relay it to a Gemini
 Live session (native audio-to-audio), stream 24 kHz PCM16 model audio back, and
-execute the model's function calls against the enterprise systems.
+execute the model's function calls against the hospital database (server/hospital.py).
 
-Field resilience:
-  * server-side VAD tuned per environment (plant-floor profile = low start
-    sensitivity so machine noise does not trigger false barge-ins)
-  * context-window compression so long shifts do not hit the session limit
+Resilience:
+  * server-side VAD tuned per environment (noisy profile = low start sensitivity
+    so ward/OPD background noise does not trigger false barge-ins)
+  * context-window compression so long sessions do not hit the session limit
   * session resumption: on GoAway / network drop we reconnect with the last
     resumption handle and keep the conversation state; mic audio is buffered.
 """
@@ -23,12 +23,10 @@ from typing import Any
 from fastapi import WebSocket
 from google.genai import types
 
-from . import config, systems
-from . import hospital
-from .prompts import HOSPITAL_SYSTEM_INSTRUCTION, SYSTEM_INSTRUCTION
-from .tools import FUNCTION_DECLARATIONS, ToolContext, run_tool
+from . import config, hospital, metrics
+from .prompts import SYSTEM_INSTRUCTION
 
-log = logging.getLogger("saathi.live")
+log = logging.getLogger("aarogya.live")
 
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 _TAMIL = re.compile(r"[஀-௿]")
@@ -72,15 +70,13 @@ class LiveBridge:
         self.session_id = session_id
         self.opts = opts
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=400)
-        self.hospital_mode = opts.get("domain") == "hospital"
-        self.ctx = ToolContext(session_id=session_id, emit=self.emit)
+        self.current_user_text = ""
         self.resume_handle: str | None = None
         self.closed = False
         self.session = None
         self._send_lock = asyncio.Lock()
         self._cancelled: set[str] = set()
         self._agent_text = ""
-        self._user_ts = 0.0
         self._audio_started = False
         self.session_cost = 0.0
         self.session_tokens = {"audio_in": 0, "text_in": 0, "audio_out": 0, "text_out": 0}
@@ -114,7 +110,7 @@ class LiveBridge:
 
     # ---- Gemini config -------------------------------------------------------
     def build_config(self) -> types.LiveConnectConfig:
-        noisy = self.opts.get("profile", "plant") == "plant"
+        noisy = self.opts.get("profile", "quiet") == "noisy"
         vad = types.AutomaticActivityDetection(
             start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_LOW if noisy else types.StartSensitivity.START_SENSITIVITY_HIGH,
             end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
@@ -126,9 +122,8 @@ class LiveBridge:
             speech_config=types.SpeechConfig(
                 voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.opts.get("voice") or config.VOICE_NAME))
             ),
-            system_instruction=(HOSPITAL_SYSTEM_INSTRUCTION if self.hospital_mode else SYSTEM_INSTRUCTION)
-            + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else ""),
-            tools=[types.Tool(function_declarations=hospital.DECLARATIONS if self.hospital_mode else FUNCTION_DECLARATIONS)],
+            system_instruction=SYSTEM_INSTRUCTION + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else ""),
+            tools=[types.Tool(function_declarations=hospital.DECLARATIONS)],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),
             realtime_input_config=types.RealtimeInputConfig(automatic_activity_detection=vad),
@@ -150,8 +145,7 @@ class LiveBridge:
                     self.session, attempts = session, 0
                     await self.emit({"type": "status", "state": "live", "model": config.LIVE_MODEL, "resumed": not first})
                     if first:
-                        await session.send_realtime_input(text="(Session started at the hospital help desk. Greet the user in one short sentence.)" if self.hospital_mode
-                                                          else "(Session started on the shop floor. Greet the user in one short sentence.)")
+                        await session.send_realtime_input(text="(Session started at the hospital help desk. Greet the user in one short sentence.)")
                         first = False
                     up = asyncio.create_task(self._uplink(session))
                     try:
@@ -206,17 +200,15 @@ class LiveBridge:
             self.session_cost += usd
             for k, v in tok.items():
                 self.session_tokens[k] += v
-            systems.record_metric(self.session_id, "cost_usd", usd, tok)
+            metrics.record(self.session_id, "cost_usd", usd, tok)
             await self.emit({"type": "usage", "turn_usd": usd, "session_usd": self.session_cost, "tokens": self.session_tokens,
                              "usd_inr": config.USD_INR})
         sc = msg.server_content
         if sc:
             if sc.input_transcription and sc.input_transcription.text:
-                if not self.ctx.current_user_text:
-                    self._user_ts = time.time()
-                self.ctx.current_user_text += sc.input_transcription.text
-                await self.emit({"type": "transcript", "role": "user", "text": self.ctx.current_user_text, "final": False,
-                                 "lang": detect_language(self.ctx.current_user_text)})
+                self.current_user_text += sc.input_transcription.text
+                await self.emit({"type": "transcript", "role": "user", "text": self.current_user_text, "final": False,
+                                 "lang": detect_language(self.current_user_text)})
             if sc.model_turn and sc.model_turn.parts:
                 self._finalise_user()
                 for part in sc.model_turn.parts:
@@ -248,13 +240,12 @@ class LiveBridge:
         return None
 
     def _finalise_user(self) -> None:
-        t = self.ctx.current_user_text.strip()
+        t = self.current_user_text.strip()
         if t:
-            self.ctx.user_utterances.append((self._user_ts or time.time(), t))
             lang = detect_language(t)
-            systems.record_metric(self.session_id, "turn_language", 1, {"language": lang})
+            metrics.record(self.session_id, "turn_language", 1, {"language": lang})
             asyncio.create_task(self.emit({"type": "transcript", "role": "user", "text": t, "final": True, "lang": lang}))
-        self.ctx.current_user_text = ""
+        self.current_user_text = ""
 
     async def _finalise_agent(self, interrupted: bool = False) -> None:
         if self._agent_text.strip():
@@ -266,12 +257,14 @@ class LiveBridge:
         await self.emit({"type": "tool_call", "id": fc.id, "name": fc.name, "args": args})
         t0 = time.perf_counter()
         try:
-            result = await run_tool(self.ctx, fc.name, args)
+            result = await asyncio.to_thread(hospital.run, fc.name, args)
+            if "error" not in result:
+                metrics.record(self.session_id, "answered", 1, {"tool": fc.name})
         except Exception as e:  # noqa: BLE001
             log.exception("tool %s failed", fc.name)
             result = {"error": str(e)}
         ms = (time.perf_counter() - t0) * 1000
-        systems.record_metric(self.session_id, "tool_latency_ms", ms, {"tool": fc.name})
+        metrics.record(self.session_id, "tool_latency_ms", ms, {"tool": fc.name})
         await self.emit({"type": "tool_result", "id": fc.id, "name": fc.name, "ms": round(ms), "result": result})
         if fc.id in self._cancelled:
             return
@@ -282,7 +275,3 @@ class LiveBridge:
             await session.send_tool_response(function_responses=[fr])
         except Exception:  # noqa: BLE001
             log.exception("send_tool_response failed")
-
-    # ---- UI-originated events -----------------------------------------------
-    async def notify_model(self, text: str) -> None:
-        self.push("text", text)

@@ -1,25 +1,6 @@
-// AudioWorklet processors for Saathi.
-//  - "capture": mic (context rate, usually 48k) -> optional plant-noise mix -> 16 kHz PCM16 chunks
+// AudioWorklet processors for Aarogya Saathi.
+//  - "capture": mic (context rate, usually 48k) -> 16 kHz PCM16 chunks (+ RMS level for the client-side VAD)
 //  - "player":  24 kHz PCM16 from Gemini -> speakers, with instant flush on barge-in
-
-class PlantNoise {
-  // Synthetic shop-floor noise: brown noise + mains hum harmonics + periodic press "thump" + compressor hiss.
-  constructor(rate) {
-    this.rate = rate; this.t = 0; this.brown = 0; this.thumpEnv = 0; this.nextThump = rate * 1.5;
-  }
-  sample() {
-    const w = Math.random() * 2 - 1;
-    this.brown = (this.brown + 0.02 * w) / 1.02;
-    const ph = (2 * Math.PI * this.t) / this.rate;
-    const hum = 0.35 * Math.sin(50 * ph) + 0.2 * Math.sin(100 * ph) + 0.08 * Math.sin(150 * ph + 1);
-    if (--this.nextThump <= 0) { this.thumpEnv = 1; this.nextThump = this.rate * (2.2 + Math.random() * 1.5); }
-    this.thumpEnv *= 0.9993;
-    const thump = this.thumpEnv * (0.9 * Math.sin(2 * Math.PI * 70 * this.t / this.rate) + 0.5 * w);
-    const hiss = 0.12 * w;
-    this.t++;
-    return 3.2 * this.brown + 0.25 * hum + 0.6 * thump + hiss;
-  }
-}
 
 class CaptureProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -27,23 +8,14 @@ class CaptureProcessor extends AudioWorkletProcessor {
     this.ratio = sampleRate / 16000;
     this.acc = 0; this.accN = 0; this.pos = 0;
     this.out = new Int16Array(640); this.outN = 0; // 40 ms @16k
-    this.noiseGain = 0; this.noise = new PlantNoise(sampleRate);
     this.rmsAcc = 0; this.rmsN = 0;
-    this.port.onmessage = (e) => { if (e.data.noiseGain !== undefined) this.noiseGain = e.data.noiseGain; };
   }
-  process(inputs, outputs) {
+  process(inputs) {
     const ch = inputs[0] && inputs[0][0];
-    const mon = outputs[0] && outputs[0][0];
     if (!ch) return true;
     for (let i = 0; i < ch.length; i++) {
-      const clean = ch[i];
-      this.rmsAcc += clean * clean; this.rmsN++;
-      let s = clean;
-      if (this.noiseGain > 0) {
-        const n = this.noise.sample() * this.noiseGain;
-        s += n;
-        if (mon) mon[i] = n * 0.5; // let the room hear the injected noise
-      }
+      const s = ch[i];
+      this.rmsAcc += s * s; this.rmsN++;
       // box-filter decimation to 16 kHz (adequate anti-alias for speech)
       this.acc += s; this.accN++; this.pos += 1;
       if (this.pos >= this.ratio) {

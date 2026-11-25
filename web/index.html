@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Saathi · Voice Maintenance Agent</title>
+  <title>Aarogya Saathi · Hospital Records Voice Assistant</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css" />
@@ -11,10 +11,10 @@
 <body>
 <header class="top">
   <div class="brand">
-    <div class="logo" aria-hidden="true">स</div>
+    <div class="logo" aria-hidden="true">आ</div>
     <div>
-      <div class="name" id="brandName">Saathi</div>
-      <div class="tag" id="tagline">Voice knowledge &amp; action agent · Vayu Auto Components</div>
+      <div class="name">Aarogya Saathi</div>
+      <div class="tag">Voice records assistant · Aranya Multispeciality Hospital (synthetic data)</div>
     </div>
   </div>
   <div class="top-right">
@@ -54,20 +54,11 @@
     </div>
 
     <div class="controls">
-      <label class="field">Assistant
-        <select id="domain">
-          <option value="plant">Saathi - plant maintenance</option>
-          <option value="hospital">Aarogya Saathi - hospital records</option>
-        </select>
-      </label>
       <label class="field">Environment
         <select id="profile">
-          <option value="plant" selected>Plant floor (noise-robust VAD)</option>
-          <option value="quiet">Quiet office</option>
+          <option value="quiet" selected>Quiet room (office, consultation)</option>
+          <option value="noisy">Noisy area (OPD, ward, reception)</option>
         </select>
-      </label>
-      <label class="field">Inject shop-floor noise <span id="noiseVal" class="muted">off</span>
-        <input id="noise" type="range" min="0" max="100" value="0" />
       </label>
       <label class="field">Voice
         <select id="voice">
@@ -77,17 +68,21 @@
     </div>
 
     <form id="textForm" class="textbox">
-      <input id="textIn" placeholder="Or type (fallback)…" autocomplete="off" />
+      <input id="textIn" placeholder="Or type a question…" autocomplete="off" />
       <button>Send</button>
     </form>
 
-    <details class="script" id="script" open>
-      <summary>Demo script</summary>
+    <details class="script" open>
+      <summary>Try asking</summary>
       <ol>
-        <li><b>Hinglish + interrupt:</b> “Line 2 ki press pe E-21 aa raha hai, oil bahut garam hai, kya karun?” — while it answers, cut in: “ruko ruko, filter stock mein hai kya?”</li>
-        <li><b>Action:</b> “Theek hai, work order bana do aur ek filter reserve kar do.” → hear the read-back → “haan, kar do”.</li>
-        <li><b>Tanglish, cross-language:</b> “Hosur R07 robot cell-kulla poganum, enna safety check pannanum?” (answer comes from a Tamil circular)</li>
-        <li><b>Capture knowledge:</b> “Ek tip note kar lo — HP-200-02 ke cooler fan bearing ko har teen mahine grease karna padta hai, warna E-21 aata hai.”</li>
+        <li><b>Totals:</b> "How many patients have visited the hospital in total? And how many died?"</li>
+        <li><b>Hinglish, by ID:</b> "Patient number 18 ki medical history batao." Then interrupt: "ruko, unki death kaise hui?"</li>
+        <li><b>By name:</b> "Mrunal Chavan ki details chahiye." (3 patients share this name, so the assistant asks which one)</li>
+        <li><b>Labs:</b> "PAT005271 ka HbA1c saal dar saal kaisa raha?"</li>
+        <li><b>Vaccination:</b> "How many patients took both dose 1 and dose 2 of the COVID vaccine?"</li>
+        <li><b>Departments & doctors:</b> "Hospital mein kaun kaun se departments hain?" or "Which surgeons operate on Monday?"</li>
+        <li><b>Any statistic:</b> "Which year had the most admissions?" or "How many women over 60 have hypertension?"</li>
+        <li><b>Policy:</b> "ICU ka ek din ka charge kitna hai?" or "What are the visiting hours?"</li>
       </ol>
     </details>
   </section>
@@ -96,34 +91,19 @@
   <section class="card convo">
     <div class="card-head"><h2>Conversation</h2><span id="langNow" class="lang"></span></div>
     <div id="log" class="log" aria-live="polite">
-      <div class="empty">Start a session and speak in Hindi, Hinglish, Tamil, Tanglish, Marathi or English.</div>
+      <div class="empty">Start a session and ask in English, Hindi, Hinglish, Marathi, Tamil, Telugu or Bengali.</div>
     </div>
   </section>
 
-  <!-- GROUNDING / ACTIONS / SYSTEMS -->
+  <!-- SOURCES / METRICS -->
   <section class="card side">
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="sources">Sources</button>
-      <button class="tab" data-tab="actions">Actions <span id="actBadge" class="badge" hidden>0</span></button>
-      <button class="tab" data-tab="systems">Systems</button>
-      <button class="tab" data-tab="metrics">ROI</button>
+      <button class="tab" data-tab="metrics">Metrics</button>
     </nav>
     <div class="tabpane active" id="tab-sources">
       <div id="trace" class="trace"></div>
-      <div id="sources" class="sources"><div class="empty">Retrieved, cited snippets appear here.</div></div>
-    </div>
-    <div class="tabpane" id="tab-actions">
-      <div id="pending"></div>
-      <h3>Executed in connected systems</h3>
-      <div id="executed"><div class="empty">Nothing yet. Every write needs a spoken “yes” after a read-back.</div></div>
-    </div>
-    <div class="tabpane" id="tab-systems">
-      <div class="sys-head"><h3>CMMS · Work orders</h3><button id="resetBtn" class="ghost small">Reset demo data</button></div>
-      <div id="sysWo" class="table"></div>
-      <h3>Stores · Reservations</h3><div id="sysRes" class="table"></div>
-      <h3>Stores · Stock</h3><div id="sysParts" class="table"></div>
-      <h3>CMMS · Fault log</h3><div id="sysFaults" class="table"></div>
-      <h3>Knowledge base · Field notes (review queue)</h3><div id="sysNotes" class="table"></div>
+      <div id="sources" class="sources"><div class="empty">Every database lookup the assistant makes appears here, so answers can be verified.</div></div>
     </div>
     <div class="tabpane" id="tab-metrics">
       <div class="kpis" id="kpis"></div>
