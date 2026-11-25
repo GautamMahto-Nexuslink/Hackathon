@@ -175,14 +175,17 @@ const TOOL_LABEL = {
   confirm_action: "Executing confirmed action", cancel_action: "Cancelling", capture_knowledge: "Capturing field note",
   hospital_overview: "Hospital statistics", find_patients: "Searching patients", patient_summary: "Patient summary",
   patient_details: "Patient records", doctor_lookup: "Doctor directory", operation_schedule: "OT schedule", hospital_policy: "Hospital policy",
+  vaccination_stats: "Vaccination statistics", department_info: "Departments", run_sql: "Analytics query (SQL)",
 };
-const HOSPITAL_TOOLS = new Set(["hospital_overview", "find_patients", "patient_summary", "patient_details", "doctor_lookup", "operation_schedule", "hospital_policy"]);
+const HOSPITAL_TOOLS = new Set(["hospital_overview", "find_patients", "patient_summary", "patient_details", "doctor_lookup", "operation_schedule", "hospital_policy",
+  "vaccination_stats", "department_info", "run_sql"]);
 const toolRows = {};
 
 function toolCall(m) {
   const r = el("div", "toolrow");
   const arg = m.args.query_en || m.args.part_query || m.args.asset_id || m.args.title || m.args.draft_id ||
-    [m.args.patient_id, m.args.section, m.args.filter, m.args.name, m.args.department, m.args.day, m.args.year, m.args.condition, m.args.topic, m.args.status, m.args.date_from]
+    [m.args.patient_id, m.args.section, m.args.filter, m.args.name, m.args.department, m.args.day, m.args.year, m.args.condition, m.args.topic, m.args.status, m.args.date_from,
+     m.args.vaccine, m.args.query]
       .filter(Boolean).join(" · ");
   r.innerHTML = `<b>${TOOL_LABEL[m.name] || m.name}</b> <span>${esc(arg)}</span> <span class="ms">…</span>`;
   $("#log").append(r); toolRows[m.id] = r; scrollLog();

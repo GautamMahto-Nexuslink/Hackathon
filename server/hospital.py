@@ -450,6 +450,117 @@ def hospital_policy(topic: str) -> dict:
     return {"topic": topic, "available_topics": sorted(set(POLICY_TOPICS)), "hospital_name": pol["general_information"]["hospital_name"]}
 
 
+def vaccination_stats(vaccine: str | None = None, source: str | None = None) -> dict:
+    """Doses and patients per vaccine; patients who completed Dose 1 AND Dose 2 (and Dose 3 / booster where relevant)."""
+    where, args = [], []
+    if vaccine:
+        where.append("vaccine_name LIKE ?")
+        args.append(f"%{vaccine}%")
+    if source:
+        where.append("source LIKE ?")
+        args.append("Hospital%" if source.lower().startswith(("hosp", "here", "our")) else "External%")
+    w = ("WHERE " + " AND ".join(where)) if where else ""
+    vaccines = q(f"""SELECT vaccine_name, COUNT(*) doses, COUNT(DISTINCT user_id) patients FROM vaccination_records {w}
+                     GROUP BY vaccine_name ORDER BY doses DESC""", tuple(args))
+    out = []
+    for v in vaccines[:20]:
+        a = (v["vaccine_name"],) + tuple(args)
+        doses = {r["dose"]: r["patients"] for r in q(f"""SELECT dose, COUNT(DISTINCT user_id) patients FROM vaccination_records
+                                                         WHERE vaccine_name=? {('AND ' + ' AND '.join(where)) if where else ''} GROUP BY dose""", a)}
+
+        def both(*labels):
+            sub = " INTERSECT ".join([f"SELECT user_id FROM vaccination_records WHERE vaccine_name=? AND dose=? {('AND ' + ' AND '.join(where)) if where else ''}"] * len(labels))
+            params = []
+            for lb in labels:
+                params += [v["vaccine_name"], lb] + args
+            return q1(f"SELECT COUNT(*) FROM ({sub})", tuple(params))
+        row = dict(vaccine=v["vaccine_name"], total_doses=v["doses"], patients_vaccinated=v["patients"], patients_by_dose=doses)
+        if "Dose 1" in doses and "Dose 2" in doses:
+            row["patients_with_both_dose_1_and_dose_2"] = both("Dose 1", "Dose 2")
+        if "Dose 3" in doses:
+            row["patients_with_all_three_doses"] = both("Dose 1", "Dose 2", "Dose 3")
+        boost = [d for d in doses if "booster" in d.lower()]
+        if boost and "Dose 2" in doses:
+            row["patients_with_dose_2_and_booster"] = both("Dose 2", boost[0])
+        out.append(row)
+    return {"filter": {"vaccine": vaccine, "source": source}, "vaccines": out,
+            "total_vaccination_records": q1(f"SELECT COUNT(*) FROM vaccination_records {w}", tuple(args)),
+            "by_source": {r["source"]: r["n"] for r in q(f"SELECT source, COUNT(*) n FROM vaccination_records {w} GROUP BY source", tuple(args))},
+            "note": "COVID-19 doses were given at the hospital in 2021-2022. Childhood doses marked 'External' were verified from immunisation cards."}
+
+
+def department_info(department: str | None = None) -> dict:
+    """All departments (or one) with doctors, specialties, OPD days, visit/admission volumes."""
+    gi = policies()["general_information"]
+    depts = q("""SELECT department, COUNT(*) doctors, SUM(doctor_status='Active') active, GROUP_CONCAT(DISTINCT specialization) specialties
+                 FROM doctors WHERE doctor_status IN ('Active','On Leave') GROUP BY department ORDER BY department""")
+    vol = {r["department"]: r for r in q("""SELECT department, COUNT(*) visits, COUNT(DISTINCT user_id) patients FROM medical_history GROUP BY department""")}
+    adm = {r["department"]: r["n"] for r in q("SELECT department, COUNT(*) n FROM admissions GROUP BY department")}
+    if department:
+        depts = [d for d in depts if department.lower()[:5] in d["department"].lower() or department.lower()[:5] in (d["specialties"] or "").lower()]
+    rows = []
+    for d in depts:
+        v = vol.get(d["department"], {})
+        rows.append(dict(department=d["department"], current_doctors=d["doctors"], specialties=d["specialties"],
+                         total_visits=v.get("visits", 0), patients_seen=v.get("patients", 0), admissions=adm.get(d["department"], 0)))
+    out = {"hospital": gi["hospital_name"], "department_count": len(gi["departments"]), "departments": rows,
+           "beds": gi["beds"], "opd_hours": gi["operating_hours"]}
+    if department and len(rows) == 1:
+        out["doctors"] = q("""SELECT doctor_name, specialization, consultation_fee, availability_days, consultation_start_time, consultation_end_time,
+                              operation_days, doctor_status FROM doctors WHERE department=? AND doctor_status IN ('Active','On Leave')""", (rows[0]["department"],))
+    return out
+
+
+# ---------------------------------------------------------------- general read-only analytics
+SQL_HINTS = """All columns are TEXT: use CAST(x AS INTEGER/REAL) for numbers; dates are 'YYYY-MM-DD' (use substr(date,1,4) for year).
+Key values: patient_index.patient_status in (Active, Inactive, Deceased); gender in (Male, Female, Other); age = years on 2026-11-25 (age at death if deceased).
+medical_history: one row per visit; diagnosis_category in (Cardiovascular, Endocrine, Respiratory, Gastrointestinal, Neurological, Infectious,
+Musculoskeletal, Injury, Renal, Oncology, Mental Health, Dermatology, Ophthalmology, ENT, Obstetric, Pediatric, Hematology, Autoimmune, Preventive);
+condition_status e.g. Newly diagnosed, Controlled, Uncontrolled, Resolved, Fatal. Count patients with COUNT(DISTINCT user_id).
+medications.medication_status in (Active, Completed, Discontinued, Changed). lab_reports: one row per parameter (e.g. parameter='HbA1c', result_value numeric text),
+abnormal_flag in (N, H, L, HH, LL, B, A). admissions.icu_stay in (Yes, No). surgeries.priority in (Elective, Emergency).
+operation_schedule.schedule_status in (Completed, Scheduled, Cancelled, Rescheduled, Emergency Slot (Reserved)); record_type in (Historical, Future).
+vaccination_records: vaccine_name e.g. 'COVID-19 vaccine', 'BCG', 'OPV', 'Pentavalent (DPT-HepB-Hib)', 'Measles-Rubella (MR)', 'Influenza (inactivated)';
+dose e.g. 'Dose 1', 'Dose 2', 'Dose 3', 'Booster', 'Precaution (booster) dose'; source 'Hospital immunisation clinic' or 'External - ...'.
+mortality_records.death_type in (In-hospital death, Brought dead to Emergency Department, Reported (out-of-hospital) death).
+insurance_claims.claim_status in (Approved, Partially Approved, Rejected, Pending). doctors.doctor_status in (Active, On Leave, Retired, Resigned)."""
+
+
+def _cols(t: str) -> list[str]:
+    """Column names of a table as stored in the DB (CSV header when all columns are kept)."""
+    if TABLES[t] is not None:
+        return TABLES[t]
+    try:
+        with open(KDIR / f"{t}.csv", encoding="utf-8") as fh:
+            return [c.strip() for c in fh.readline().split(",")]
+    except OSError:
+        return []
+
+
+def run_sql(query: str) -> dict:
+    """Read-only SELECT over the hospital database for any statistic the other tools do not cover."""
+    sql = (query or "").strip().rstrip(";").strip()
+    if not re.match(r"(?is)^(select|with)\b", sql) or ";" in sql:
+        return {"error": "Only a single read-only SELECT (or WITH ... SELECT) statement is allowed."}
+    if re.search(r"(?i)\b(insert|update|delete|drop|alter|create|attach|pragma|replace|vacuum)\b", sql):
+        return {"error": "Only read-only queries are allowed."}
+    con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    deadline = time.time() + 4.0
+    con.set_progress_handler(lambda: 1 if time.time() > deadline else 0, 20000)
+    try:
+        cur = con.execute(sql)
+        rows = [dict(r) for r in cur.fetchmany(51)]
+    except sqlite3.OperationalError as e:
+        msg = str(e)
+        if "interrupted" in msg:
+            msg = "Query took too long (over 4 s); add filters or aggregate."
+        return {"error": f"SQL error: {msg}", "hint": "Check table/column names in the tool description and retry once."}
+    finally:
+        con.close()
+    return {"rows": rows[:50], "row_count_shown": min(len(rows), 50), "truncated": len(rows) > 50, "sql": sql}
+
+
 # ---------------------------------------------------------------- Gemini declarations
 S, O, I, B = "STRING", "OBJECT", "INTEGER", "BOOLEAN"
 
@@ -486,9 +597,23 @@ DECLARATIONS = [
                                                "surgery rules, patient rights, insurance/billing, emergency policies, operation theatres.",
      "parameters": {"type": O, "properties": {"topic": _p(S, "What the user asked about, e.g. 'visiting hours', 'ICU charges', 'surgery requirements'.")}, "required": ["topic"]}},
 ]
+DECLARATIONS += [
+    {"name": "vaccination_stats", "description": "Vaccination statistics: doses and patients per vaccine, patients per dose, and how many patients completed BOTH dose 1 and dose 2 "
+                                                 "(also all three doses / booster). Optional filter by vaccine (e.g. 'COVID', 'polio', 'measles') and source ('hospital' or 'external').",
+     "parameters": {"type": O, "properties": {"vaccine": _p(S, "Vaccine name fragment, e.g. 'COVID-19', 'OPV', 'Rotavirus', 'Influenza'."),
+                                              "source": _p(S, "'hospital' (given here) or 'external' (from immunisation cards).")}}},
+    {"name": "department_info", "description": "Which departments the hospital has, with number of doctors, specialties, total visits, patients seen and admissions per department, "
+                                               "beds and OPD hours. Give a department name to also get its doctors.",
+     "parameters": {"type": O, "properties": {"department": _p(S, "Optional department, e.g. 'Cardiology', 'Pediatrics'.")}}},
+    {"name": "run_sql", "description": "Read-only SQLite SELECT over the hospital database for ANY count, ranking, comparison or trend the other tools do not answer "
+                                       "(e.g. patients by age group, top diagnoses per year, ICU admissions by department, average length of stay). Return aggregates, not raw dumps. "
+                                       "Tables: " + "; ".join(f"{t}({', '.join(_cols(t))})" for t in TABLES) + ". " + SQL_HINTS,
+     "parameters": {"type": O, "properties": {"query": _p(S, "One SQLite SELECT statement.")}, "required": ["query"]}},
+]
 TOOL_NAMES = {d["name"] for d in DECLARATIONS}
 _FUNCS = {"hospital_overview": hospital_overview, "find_patients": find_patients, "patient_summary": patient_summary, "patient_details": patient_details,
-          "doctor_lookup": doctor_lookup, "operation_schedule": operation_schedule, "hospital_policy": hospital_policy}
+          "doctor_lookup": doctor_lookup, "operation_schedule": operation_schedule, "hospital_policy": hospital_policy,
+          "vaccination_stats": vaccination_stats, "department_info": department_info, "run_sql": run_sql}
 
 
 def run(name: str, args: dict) -> dict:
