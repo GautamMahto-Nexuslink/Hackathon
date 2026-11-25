@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saathi · Voice Maintenance Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">स</div>
+    <div>
+      <div class="name">Saathi</div>
+      <div class="tag">Voice knowledge &amp; action agent · Vayu Auto Components</div>
+    </div>
+  </div>
+  <div class="top-right">
+    <span id="model" class="mono muted"></span>
+    <span id="status" class="pill idle">offline</span>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- TALK -->
+  <section class="card talk">
+    <div class="orb-wrap">
+      <button id="orb" class="orb" aria-label="Start voice session">
+        <span class="ring" id="ring"></span>
+        <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+      </button>
+      <div id="orbLabel" class="orb-label">Tap to start · hands-free after that</div>
+    </div>
+
+    <div class="latency">
+      <div>
+        <div class="kpi-label">Response latency</div>
+        <div class="kpi"><span id="latLast">–</span><small>ms</small></div>
+        <div class="muted small">end of speech → first audio</div>
+      </div>
+      <div class="lat-side">
+        <div><span class="muted small">p50</span> <b id="latP50">–</b></div>
+        <div><span class="muted small">p95</span> <b id="latP95">–</b></div>
+        <div><span class="muted small">turns</span> <b id="latN">0</b></div>
+      </div>
+    </div>
+    <canvas id="spark" height="44" aria-label="latency history"></canvas>
+
+    <div class="meters">
+      <div class="meter"><span>Mic</span><div class="bar"><i id="micLvl"></i></div></div>
+      <div class="meter"><span>Saathi</span><div class="bar agent"><i id="agentLvl"></i></div></div>
+    </div>
+
+    <div class="controls">
+      <label class="field">Environment
+        <select id="profile">
+          <option value="plant" selected>Plant floor (noise-robust VAD)</option>
+          <option value="quiet">Quiet office</option>
+        </select>
+      </label>
+      <label class="field">Inject shop-floor noise <span id="noiseVal" class="muted">off</span>
+        <input id="noise" type="range" min="0" max="100" value="0" />
+      </label>
+      <label class="field">Voice
+        <select id="voice">
+          <option>Kore</option><option>Puck</option><option>Aoede</option><option>Charon</option><option>Leda</option>
+        </select>
+      </label>
+    </div>
+
+    <form id="textForm" class="textbox">
+      <input id="textIn" placeholder="Or type (fallback)…" autocomplete="off" />
+      <button>Send</button>
+    </form>
+
+    <details class="script" open>
+      <summary>Demo script</summary>
+      <ol>
+        <li><b>Hinglish + interrupt:</b> “Line 2 ki press pe E-21 aa raha hai, oil bahut garam hai, kya karun?” — while it answers, cut in: “ruko ruko, filter stock mein hai kya?”</li>
+        <li><b>Action:</b> “Theek hai, work order bana do aur ek filter reserve kar do.” → hear the read-back → “haan, kar do”.</li>
+        <li><b>Tanglish, cross-language:</b> “Hosur R07 robot cell-kulla poganum, enna safety check pannanum?” (answer comes from a Tamil circular)</li>
+        <li><b>Capture knowledge:</b> “Ek tip note kar lo — HP-200-02 ke cooler fan bearing ko har teen mahine grease karna padta hai, warna E-21 aata hai.”</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- CONVERSATION -->
+  <section class="card convo">
+    <div class="card-head"><h2>Conversation</h2><span id="langNow" class="lang"></span></div>
+    <div id="log" class="log" aria-live="polite">
+      <div class="empty">Start a session and speak in Hindi, Hinglish, Tamil, Tanglish, Marathi or English.</div>
+    </div>
+  </section>
+
+  <!-- GROUNDING / ACTIONS / SYSTEMS -->
+  <section class="card side">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="sources">Sources</button>
+      <button class="tab" data-tab="actions">Actions <span id="actBadge" class="badge" hidden>0</span></button>
+      <button class="tab" data-tab="systems">Systems</button>
+      <button class="tab" data-tab="metrics">ROI</button>
+    </nav>
+    <div class="tabpane active" id="tab-sources">
+      <div id="trace" class="trace"></div>
+      <div id="sources" class="sources"><div class="empty">Retrieved, cited snippets appear here.</div></div>
+    </div>
+    <div class="tabpane" id="tab-actions">
+      <div id="pending"></div>
+      <h3>Executed in connected systems</h3>
+      <div id="executed"><div class="empty">Nothing yet. Every write needs a spoken “yes” after a read-back.</div></div>
+    </div>
+    <div class="tabpane" id="tab-systems">
+      <div class="sys-head"><h3>CMMS · Work orders</h3><button id="resetBtn" class="ghost small">Reset demo data</button></div>
+      <div id="sysWo" class="table"></div>
+      <h3>Stores · Reservations</h3><div id="sysRes" class="table"></div>
+      <h3>Stores · Stock</h3><div id="sysParts" class="table"></div>
+      <h3>CMMS · Fault log</h3><div id="sysFaults" class="table"></div>
+      <h3>Knowledge base · Field notes (review queue)</h3><div id="sysNotes" class="table"></div>
+    </div>
+    <div class="tabpane" id="tab-metrics">
+      <div class="kpis" id="kpis"></div>
+      <div class="muted small" id="costNote"></div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js" type="module"></script>
+</body>
+</html>
