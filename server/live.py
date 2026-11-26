@@ -71,6 +71,8 @@ class LiveBridge:
         self.opts = opts
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=400)
         self.current_user_text = ""
+        self.drop_audio = False        # "Stop response": mute the rest of the current answer
+        self._t = {}                   # per-turn timing marks
         self.resume_handle: str | None = None
         self.closed = False
         self.session = None
@@ -101,6 +103,8 @@ class LiveBridge:
             self.closed = True
 
     def push(self, kind: str, payload: Any) -> None:
+        if kind == "text" and not str(payload).startswith("(System"):
+            self._t = {"user": time.time()}
         if self.inbox.full():  # under reconnect: keep the freshest audio
             try:
                 self.inbox.get_nowait()
@@ -122,7 +126,8 @@ class LiveBridge:
             speech_config=types.SpeechConfig(
                 voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.opts.get("voice") or config.VOICE_NAME))
             ),
-            system_instruction=SYSTEM_INSTRUCTION + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else ""),
+            system_instruction=SYSTEM_INSTRUCTION + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else "")
+            + (f"\nLanguage preference set in the app: always reply in {self.opts['language']}." if self.opts.get("language") not in (None, "", "Auto") else ""),
             tools=[types.Tool(function_declarations=hospital.DECLARATIONS)],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),
@@ -207,12 +212,19 @@ class LiveBridge:
         if sc:
             if sc.input_transcription and sc.input_transcription.text:
                 self.current_user_text += sc.input_transcription.text
+                if self._t.get("audio") or not self._t:
+                    self._t = {}
+                self._t["user"] = time.time()
                 await self.emit({"type": "transcript", "role": "user", "text": self.current_user_text, "final": False,
                                  "lang": detect_language(self.current_user_text)})
             if sc.model_turn and sc.model_turn.parts:
                 self._finalise_user()
                 for part in sc.model_turn.parts:
                     if part.inline_data and part.inline_data.data:
+                        if self.drop_audio:
+                            continue
+                        if self._t.get("user") and "audio" not in self._t:
+                            self._t["audio"] = time.time()
                         if not self._audio_started:
                             self._audio_started = True
                             await self.emit({"type": "agent_audio_start", "t": time.time()})
@@ -220,18 +232,25 @@ class LiveBridge:
             if sc.output_transcription and sc.output_transcription.text:
                 self._finalise_user()
                 self._agent_text += sc.output_transcription.text
+                if self._t.get("user") and "text" not in self._t:
+                    self._t["text"] = time.time()
                 await self.emit({"type": "transcript", "role": "agent", "text": self._agent_text, "final": False})
             if sc.interrupted:
                 self._audio_started = False
+                self.drop_audio = False
                 await self.emit({"type": "interrupted"})
                 await self._finalise_agent(interrupted=True)
             if sc.turn_complete:
                 self._audio_started = False
+                self.drop_audio = False
+                await self._emit_timing()
                 self._finalise_user()
                 await self._finalise_agent()
                 await self.emit({"type": "turn_complete"})
         if msg.tool_call and msg.tool_call.function_calls:
             self._finalise_user()
+            if self._t.get("user") and "tool_call" not in self._t:
+                self._t["tool_call"] = time.time()
             for fc in msg.tool_call.function_calls:
                 asyncio.create_task(self._run_tool(session, fc))
         if msg.tool_call_cancellation and msg.tool_call_cancellation.ids:
@@ -257,13 +276,16 @@ class LiveBridge:
         await self.emit({"type": "tool_call", "id": fc.id, "name": fc.name, "args": args})
         t0 = time.perf_counter()
         try:
-            result = await asyncio.to_thread(hospital.run, fc.name, args)
+            result = await asyncio.to_thread(hospital.run, fc.name, args, self.session_id)
             if "error" not in result:
                 metrics.record(self.session_id, "answered", 1, {"tool": fc.name})
         except Exception as e:  # noqa: BLE001
             log.exception("tool %s failed", fc.name)
             result = {"error": str(e)}
         ms = (time.perf_counter() - t0) * 1000
+        if self._t.get("user"):
+            self._t["tool_ms"] = self._t.get("tool_ms", 0) + ms
+            self._t["tool_done"] = time.time()
         metrics.record(self.session_id, "tool_latency_ms", ms, {"tool": fc.name})
         await self.emit({"type": "tool_result", "id": fc.id, "name": fc.name, "ms": round(ms), "result": result})
         if fc.id in self._cancelled:
@@ -275,3 +297,18 @@ class LiveBridge:
             await session.send_tool_response(function_responses=[fr])
         except Exception:  # noqa: BLE001
             log.exception("send_tool_response failed")
+
+    async def _emit_timing(self) -> None:
+        """Per-turn latency breakdown, measured server-side from the last transcribed/typed user input."""
+        t = self._t
+        if not (t.get("user") and t.get("audio")):
+            return
+        ms = lambda a, b: round((t[b] - t[a]) * 1000) if t.get(a) and t.get(b) else None  # noqa: E731
+        timing = {"first_audio_ms": ms("user", "audio"), "first_text_ms": ms("user", "text"), "model_before_tool_ms": ms("user", "tool_call"),
+                  "tool_ms": round(t["tool_ms"]) if t.get("tool_ms") else None, "model_after_tool_ms": ms("tool_done", "audio"),
+                  "total_ms": round((time.time() - t["user"]) * 1000)}
+        for k, v in timing.items():
+            if v is not None:
+                metrics.record(self.session_id, f"turn_{k}", v)
+        await self.emit({"type": "turn_timing", **timing})
+        self._t = {}

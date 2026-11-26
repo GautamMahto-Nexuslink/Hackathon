@@ -49,7 +49,10 @@ def summary() -> dict[str, Any]:
     with _lock:
         langs = sorted({json.loads(m).get("language", "") for (m,) in _db().execute("SELECT meta FROM metrics WHERE kind='turn_language'")} - {""})
         sessions = _db().execute("SELECT COUNT(DISTINCT session_id) FROM metrics").fetchone()[0]
+    parts = {k: _pct(_values(f"turn_{k}"), 50) for k in ("first_audio_ms", "first_text_ms", "model_before_tool_ms", "tool_ms", "model_after_tool_ms", "total_ms")}
+    trend = _values("response_latency_ms")[-40:]
     return {
+        "server_turn_p50": parts, "latency_trend": trend,
         "sessions": sessions, "turns_measured": len(lat), "latency_p50_ms": _pct(lat, 50), "latency_p95_ms": _pct(lat, 95),
         "tool_latency_p50_ms": _pct(tool, 50), "database_answers": answered, "total_cost_usd": round(cost, 4),
         "cost_per_answer_usd": round(cost / answered, 4) if answered else None,

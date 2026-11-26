@@ -34,6 +34,9 @@ VOICE_NAME = os.getenv("VOICE_NAME", "Kore")
 # How async tool results are voiced: WHEN_IDLE | INTERRUPT | SILENT, or empty to omit.
 TOOL_SCHEDULING = os.getenv("TOOL_SCHEDULING", "WHEN_IDLE").strip()
 
+# --- Doctor management protection: when set, write endpoints require header X-Admin-Token.
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()
+
 # --- Cost meter (USD per 1M tokens; verify against current Google pricing) ------
 PRICE_AUDIO_IN = float(os.getenv("PRICE_AUDIO_IN", "3.00"))
 PRICE_AUDIO_OUT = float(os.getenv("PRICE_AUDIO_OUT", "12.00"))

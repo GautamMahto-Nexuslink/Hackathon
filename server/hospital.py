@@ -1,10 +1,12 @@
-"""Hospital-records mode: read-only voice tools over the synthetic hospital dataset.
+"""Hospital data layer + voice tools over the synthetic hospital dataset.
 
 The CSVs in data/knowledge/ (about 445 MB) are loaded once into an indexed SQLite file
-(data/hospital.db) so each tool call is a millisecond query, not a full CSV scan.
+(data/hospital.db) so every API call and tool call is a millisecond query, not a CSV scan.
+doctors.csv stays the source of truth for doctor records: writes go to SQLite and are then
+exported back to the CSV atomically (see server/doctor_admin.py).
 
 Build manually:  uv run python -m server.hospital --build
-(The server also builds it in the background on first start if it is missing.)
+(The server also builds it in the background on start if it is missing or its schema is outdated.)
 """
 from __future__ import annotations
 
@@ -21,28 +23,69 @@ from . import config
 KDIR = config.KNOWLEDGE_DIR
 DB_PATH = config.DATA_DIR / "hospital.db"
 REFERENCE_DATE = "2026-11-25"
+SCHEMA_VERSION = "3"
 
-TABLES = {  # table -> columns to keep (None = all). Large free-text columns are dropped to keep the DB small.
+TABLES = {  # table -> columns to keep (None = all). Very long free-text columns are dropped to keep the DB small.
     "patient_index": None, "diagnoses": None, "doctors": None, "operation_schedule": None, "admissions": None, "surgeries": None,
     "mortality_records": None, "patient_allergies": None, "family_history": None, "imaging_reports": None, "referrals": None,
-    "insurance_claims": None, "patient_procedures": None, "vaccination_records": None, "patient_relationships": None,
-    "medications": ["prescription_id", "user_id", "encounter_id", "medication_name", "strength", "frequency", "start_date", "end_date",
-                    "prescribed_by_doctor_id", "reason_for_prescription", "medication_status", "status_reason"],
-    "lab_reports": ["user_id", "encounter_id", "test_date", "test_name", "test_code", "parameter", "result_value", "unit", "reference_range",
-                    "abnormal_flag", "interpretation"],
-    "medical_history": ["user_id", "encounter_id", "visit_date", "age_at_visit", "visit_type", "department", "chief_complaint", "diagnosis",
-                        "diagnosis_code", "diagnosis_category", "disease_severity", "condition_status", "doctor_id", "encounter_status",
-                        "admission_id", "follow_up_date", "blood_pressure"],
+    "insurance_claims": None, "patient_procedures": None, "vaccination_records": None, "patient_relationships": None, "staff": None,
+    "billing_records": None,
+    "medications": ["prescription_id", "user_id", "encounter_id", "medication_name", "generic_name", "strength", "dosage", "frequency", "route",
+                    "start_date", "end_date", "prescribed_by_doctor_id", "reason_for_prescription", "medication_status", "status_reason"],
+    "lab_reports": ["lab_id", "report_id", "user_id", "encounter_id", "test_date", "test_name", "test_code", "parameter", "result_value", "unit",
+                    "reference_range", "abnormal_flag", "interpretation", "ordered_by_doctor_id", "report_status"],
+    "medical_history": ["record_id", "user_id", "encounter_id", "visit_date", "age_at_visit", "visit_type", "department", "chief_complaint",
+                        "symptoms", "diagnosis", "diagnosis_code", "diagnosis_category", "disease_severity", "condition_status",
+                        "disease_onset_date", "blood_pressure", "heart_rate", "temperature", "oxygen_saturation", "weight", "bmi",
+                        "clinical_notes", "doctor_id", "treatment_plan", "follow_up_required", "follow_up_date", "encounter_status", "admission_id"],
+    "vital_signs": ["user_id", "encounter_id", "recorded_at", "systolic_bp", "diastolic_bp", "heart_rate", "temperature_c", "oxygen_saturation",
+                    "weight_kg", "bmi", "context"],
+}
+JSON_TABLES = {  # JSON list files -> (table, key columns kept as columns; the full record is stored as JSON text in "doc")
+    "clinical_notes": ("clinical_notes", ["note_id", "user_id", "encounter_id", "note_date", "note_type", "department", "author_doctor_id",
+                                          "patient_language", "statement_language"]),
+    "discharge_summaries": ("discharge_summaries", ["discharge_summary_id", "admission_id", "encounter_id", "admission_date", "discharge_date"]),
 }
 INDEXES = ["CREATE INDEX IF NOT EXISTS ix_{t}_user ON {t}(user_id)"]
 EXTRA_INDEXES = [
     "CREATE INDEX IF NOT EXISTS ix_mh_code ON medical_history(diagnosis_code)", "CREATE INDEX IF NOT EXISTS ix_mh_date ON medical_history(visit_date)",
-    "CREATE INDEX IF NOT EXISTS ix_lab_param ON lab_reports(user_id, parameter)", "CREATE INDEX IF NOT EXISTS ix_os_date ON operation_schedule(operation_date)",
-    "CREATE INDEX IF NOT EXISTS ix_pi_name ON patient_index(first_name, last_name)",
+    "CREATE INDEX IF NOT EXISTS ix_mh_enc ON medical_history(encounter_id)", "CREATE INDEX IF NOT EXISTS ix_mh_dept ON medical_history(department, visit_date)",
+    "CREATE INDEX IF NOT EXISTS ix_mh_doc ON medical_history(doctor_id)",
+    "CREATE INDEX IF NOT EXISTS ix_lab_param ON lab_reports(user_id, parameter)", "CREATE INDEX IF NOT EXISTS ix_lab_date ON lab_reports(test_date)",
+    "CREATE INDEX IF NOT EXISTS ix_lab_doc ON lab_reports(ordered_by_doctor_id)",
+    "CREATE INDEX IF NOT EXISTS ix_os_date ON operation_schedule(operation_date)", "CREATE INDEX IF NOT EXISTS ix_os_doc ON operation_schedule(doctor_id)",
+    "CREATE INDEX IF NOT EXISTS ix_pi_name ON patient_index(first_name, last_name)", "CREATE INDEX IF NOT EXISTS ix_pi_reg ON patient_index(registration_date)",
+    "CREATE INDEX IF NOT EXISTS ix_pi_doc ON patient_index(primary_doctor_id)", "CREATE INDEX IF NOT EXISTS ix_pi_phone ON patient_index(phone_number)",
+    "CREATE INDEX IF NOT EXISTS ix_adm_date ON admissions(admission_date)", "CREATE INDEX IF NOT EXISTS ix_adm_doc ON admissions(attending_doctor_id)",
+    "CREATE INDEX IF NOT EXISTS ix_srg_date ON surgeries(surgery_date)", "CREATE INDEX IF NOT EXISTS ix_srg_doc ON surgeries(surgeon_id)",
+    "CREATE INDEX IF NOT EXISTS ix_rx_date ON medications(start_date)", "CREATE INDEX IF NOT EXISTS ix_rx_doc ON medications(prescribed_by_doctor_id)",
+    "CREATE INDEX IF NOT EXISTS ix_bill_date ON billing_records(invoice_date)", "CREATE INDEX IF NOT EXISTS ix_bill_enc ON billing_records(encounter_id)",
+    "CREATE INDEX IF NOT EXISTS ix_doc_id ON doctors(doctor_id)", "CREATE INDEX IF NOT EXISTS ix_ds_adm ON discharge_summaries(admission_id)",
+    "CREATE INDEX IF NOT EXISTS ix_lab_test ON lab_reports(test_name, report_id)", "CREATE INDEX IF NOT EXISTS ix_lab_flag ON lab_reports(test_date, abnormal_flag)",
+    "CREATE INDEX IF NOT EXISTS ix_mh_cat ON medical_history(diagnosis_category, diagnosis_code, user_id)",
+    "CREATE INDEX IF NOT EXISTS ix_mh_visit_cov ON medical_history(visit_date, visit_type, user_id, department)",
+]
+DERIVED = [  # small helper tables derived from medical_history (rebuilt with the DB; safe to recreate)
+    "CREATE TABLE IF NOT EXISTS first_visits AS SELECT user_id, MIN(visit_date) f FROM medical_history GROUP BY user_id",
+    "CREATE INDEX IF NOT EXISTS ix_fv_user ON first_visits(user_id)",
+    "CREATE TABLE IF NOT EXISTS patient_years AS SELECT DISTINCT user_id, CAST(substr(visit_date,1,4) AS INTEGER) y FROM medical_history",
+    "CREATE INDEX IF NOT EXISTS ix_py ON patient_years(user_id, y)",
 ]
 
-_state = {"ready": False, "building": False, "error": None}
+
+def ensure_indexes() -> None:
+    """Idempotently add indexes/derived tables to an existing DB (no full rebuild needed)."""
+    with WRITE_LOCK:
+        c = sqlite3.connect(DB_PATH, timeout=30)
+        for ix in EXTRA_INDEXES + DERIVED:
+            c.execute(ix)
+        c.commit()
+        c.execute("ANALYZE")
+        c.close()
+
+_state = {"ready": False, "building": False, "error": None, "generation": 0}
 _lock = threading.Lock()
+WRITE_LOCK = threading.Lock()        # serialises every write to hospital.db (doctor management)
 _local = threading.local()
 _policies: dict | None = None
 
@@ -63,6 +106,8 @@ def build_db(verbose: bool = False) -> None:
     con.execute("PRAGMA synchronous=OFF")
     t0 = time.time()
     for table, cols in TABLES.items():
+        if not (KDIR / f"{table}.csv").exists():
+            continue
         first = True
         for chunk in pd.read_csv(KDIR / f"{table}.csv", dtype=str, keep_default_na=False, usecols=cols, chunksize=100_000):
             chunk.to_sql(table, con, if_exists="replace" if first else "append", index=False)
@@ -71,16 +116,44 @@ def build_db(verbose: bool = False) -> None:
             con.execute(INDEXES[0].format(t=table))
         if verbose:
             print(f"  {table} loaded ({time.time() - t0:.0f}s)", flush=True)
-    for ix in EXTRA_INDEXES:
+    for src, (table, keys) in JSON_TABLES.items():
+        path = KDIR / f"{src}.json"
+        if not path.exists():
+            continue
+        items = json.loads(path.read_text(encoding="utf-8"))
+        uid = "user_id" if "user_id" in keys else None
+        cols = keys + (["user_id"] if not uid else []) + ["doc"]
+        con.execute(f"CREATE TABLE {table} ({', '.join(c + ' TEXT' for c in cols)})")
+        rows = [[str(x.get(k, "") or "") for k in keys] + ([x.get("patient_id", "")] if not uid else []) + [json.dumps(x, ensure_ascii=False)] for x in items]
+        con.executemany(f"INSERT INTO {table} VALUES ({','.join('?' * len(cols))})", rows)
+        con.execute(INDEXES[0].format(t=table))
+        del items, rows
+        if verbose:
+            print(f"  {table} loaded ({time.time() - t0:.0f}s)", flush=True)
+    for ix in EXTRA_INDEXES + DERIVED:
         con.execute(ix)
+    con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+    con.execute("INSERT INTO meta VALUES ('schema_version', ?), ('built_at', ?)", (SCHEMA_VERSION, time.strftime("%Y-%m-%dT%H:%M:%S")))
     con.commit()
+    con.execute("ANALYZE")
     con.close()
     tmp.replace(DB_PATH)
+    _state["generation"] += 1           # forces every thread to reopen its connection on the new file
+
+
+def _db_schema_version() -> str | None:
+    try:
+        c = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+        v = c.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        c.close()
+        return v[0] if v else None
+    except sqlite3.Error:
+        return None
 
 
 def ensure_db_async() -> None:
-    """Start a background build if the DB is missing (called at server startup)."""
-    if DB_PATH.exists():
+    """Start a background build if the DB is missing or was built with an older schema (called at server startup)."""
+    if DB_PATH.exists() and _db_schema_version() == SCHEMA_VERSION:
         _state["ready"] = True
         return
     if not dataset_present():
@@ -89,6 +162,7 @@ def ensure_db_async() -> None:
 
     def run():
         _state["building"] = True
+        _state["ready"] = False
         try:
             build_db()
             _state["ready"] = True
@@ -101,15 +175,23 @@ def ensure_db_async() -> None:
 
 
 def status() -> dict:
-    return {"ready": _state["ready"] or DB_PATH.exists(), "building": _state["building"], "error": _state["error"]}
+    ready = _state["ready"] or (DB_PATH.exists() and not _state["building"] and _db_schema_version() == SCHEMA_VERSION)
+    return {"ready": ready, "building": _state["building"], "error": _state["error"]}
 
 
 def _con() -> sqlite3.Connection:
     c = getattr(_local, "con", None)
-    if c is None:
+    if c is None or getattr(_local, "gen", -1) != _state["generation"]:
         c = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, check_same_thread=False)
         c.row_factory = sqlite3.Row
-        _local.con = c
+        _local.con, _local.gen = c, _state["generation"]
+    return c
+
+
+def write_connection() -> sqlite3.Connection:
+    """New read-write connection; callers must hold WRITE_LOCK and close it."""
+    c = sqlite3.connect(DB_PATH, timeout=10)
+    c.row_factory = sqlite3.Row
     return c
 
 
@@ -140,9 +222,9 @@ def norm_pid(x: Any) -> str | None:
 
 
 def _doc_names() -> dict[str, str]:
-    if not hasattr(_local, "docs"):
-        _local.docs = {r["doctor_id"]: f"{r['doctor_name']} ({r['specialization']})" for r in q("SELECT doctor_id, doctor_name, specialization FROM doctors")}
-    return _local.docs
+    from . import cache
+    return cache.cached("doc_names", lambda: {r["doctor_id"]: f"{r['doctor_name']} ({r['specialization']})"
+                                              for r in q("SELECT doctor_id, doctor_name, specialization FROM doctors")})
 
 
 def _patient(pid: str) -> dict | None:
@@ -610,18 +692,90 @@ DECLARATIONS += [
                                        "Tables: " + "; ".join(f"{t}({', '.join(_cols(t))})" for t in TABLES) + ". " + SQL_HINTS,
      "parameters": {"type": O, "properties": {"query": _p(S, "One SQLite SELECT statement.")}, "required": ["query"]}},
 ]
+_DOCTOR_FIELDS = {
+    "doctor_name": _p(S, "Full name, e.g. 'Rahul Sharma' (the 'Dr.' prefix is added automatically)."),
+    "gender": _p(S, "Male, Female or Other."), "specialization": _p(S, "e.g. 'Interventional Cardiologist'."),
+    "department": _p(S, "Hospital department, e.g. Cardiology, Orthopedics, Pediatrics."), "qualification": _p(S, "e.g. 'MBBS, MD (Medicine), DM (Cardiology)'."),
+    "experience_years": _p(I, "Years of experience (0-60)."), "consultation_fee": _p(I, "OPD consultation fee in INR."),
+    "operation_fee_range": _p(S, "e.g. '₹50,000 - ₹1,50,000' (surgeons only)."), "availability_days": _p(S, "OPD days, e.g. 'Mon, Wed, Fri' or 'Mon-Sat'."),
+    "consultation_start_time": _p(S, "OPD start, 24-hour HH:MM."), "consultation_end_time": _p(S, "OPD end, 24-hour HH:MM."),
+    "evening_consultation": _p(S, "Optional evening OPD, e.g. '17:00-19:00'."), "operation_days": _p(S, "Operating days (surgeons), e.g. 'Tue, Thu'."),
+    "operation_start_time": _p(S, "Operation start HH:MM."), "operation_end_time": _p(S, "Operation end HH:MM."),
+    "emergency_availability": _p(S, "'Yes - 24x7 (shift-based)', 'On-call for emergencies' or 'No'."),
+    "doctor_status": _p(S, "Active, On Leave, Inactive, Retired or Resigned."),
+}
+DECLARATIONS += [
+    {"name": "propose_add_doctor", "description": "PREPARE (never execute) adding a new doctor. Pass every detail the user gave. The server validates; if fields are missing "
+                                                  "it returns missing_fields - ask the user for them and call again. When it returns an action_id, a confirmation card is shown "
+                                                  "on screen; tell the user to review it and click 'Confirm' (a spoken yes does NOT execute it).",
+     "parameters": {"type": O, "properties": dict(_DOCTOR_FIELDS)}},
+    {"name": "propose_update_doctor", "description": "PREPARE (never execute) a change to an existing doctor (fee, timings, status, department...). Identify the doctor by ID or name; "
+                                                     "if several match, ask the user which one. The server shows old vs new values on a confirmation card that the user must click.",
+     "parameters": {"type": O, "properties": {"doctor": _p(S, "Doctor ID (DOC0012) or name."), **_DOCTOR_FIELDS}, "required": ["doctor"]}},
+    {"name": "propose_remove_doctor", "description": "PREPARE (never execute) removing a doctor. The server checks historical references: doctors with any patient/visit/"
+                                                     "prescription/surgery history can only be DEACTIVATED (status Inactive); only doctors with no references can be deleted. "
+                                                     "Explain the impact shown in the result and ask the user to click Confirm on the card.",
+     "parameters": {"type": O, "properties": {"doctor": _p(S, "Doctor ID or name."), "mode": _p(S, "auto (default), deactivate or delete.")}, "required": ["doctor"]}},
+    {"name": "hospital_analytics", "description": "Hospital analytics with charts (also drawn on screen): sections demographics, registrations, diseases, departments, doctors, visits, "
+                                                  "admissions, surgeries, labs, mortality, medications, finance. Optional date range and filters. Use for trends, distributions and "
+                                                  "breakdowns; returns KPIs and chart data with metric definitions.",
+     "parameters": {"type": O, "properties": {"section": _p(S, "Analytics section.", enum=["demographics", "registrations", "diseases", "departments", "doctors", "visits",
+                                                                                          "admissions", "surgeries", "labs", "mortality", "medications", "finance"]),
+                                              "date_from": _p(S, "YYYY-MM-DD"), "date_to": _p(S, "YYYY-MM-DD"), "department": _p(S, "Department filter."),
+                                              "gender": _p(S, "Male, Female or Other."), "grain": _p(S, "day, month or year for trend charts.")}, "required": ["section"]}},
+]
 TOOL_NAMES = {d["name"] for d in DECLARATIONS}
 _FUNCS = {"hospital_overview": hospital_overview, "find_patients": find_patients, "patient_summary": patient_summary, "patient_details": patient_details,
           "doctor_lookup": doctor_lookup, "operation_schedule": operation_schedule, "hospital_policy": hospital_policy,
           "vaccination_stats": vaccination_stats, "department_info": department_info, "run_sql": run_sql}
 
 
-def run(name: str, args: dict) -> dict:
+def _doctor_tool(name: str, args: dict, session_id: str) -> dict:
+    from . import doctor_admin as da
+    if name == "propose_add_doctor":
+        res = da.propose_add(args, origin="chatbot", session_id=session_id)
+    elif name == "propose_update_doctor":
+        ref = args.pop("doctor", "")
+        res = da.propose_update(ref, args, origin="chatbot", session_id=session_id)
+    else:
+        res = da.propose_remove(args.get("doctor", ""), mode=args.get("mode") or "auto", origin="chatbot", session_id=session_id)
+    if res.get("ok"):
+        res["instructions"] = ("A confirmation card is now on the user's screen. Summarise it in one or two sentences and ask them to click Confirm or Cancel. "
+                               "Do NOT say it is done; it only happens after the click.")
+    elif res.get("matches"):
+        res["instructions"] = "Several doctors match - ask the user which one (read names and departments)."
+    elif res.get("missing_fields") or res.get("errors"):
+        res["instructions"] = "Ask the user for the missing or invalid details, then call the tool again with all details."
+    return res
+
+
+def _analytics_tool(args: dict) -> dict:
+    from . import analytics
+    section = args.pop("section", "")
+    try:
+        r = analytics.section(section, {k: v for k, v in args.items() if v})
+    except KeyError:
+        return {"error": f"Unknown analytics section '{section}'."}
+    charts = []
+    for c in r["charts"]:
+        if c["type"] == "table" or len(charts) >= 3:
+            continue
+        charts.append({**c, "labels": c["labels"][:15], "datasets": [{**d, "data": d["data"][:15]} for d in c["datasets"][:3]]})
+    return {"section": section, "filters": r["filters"], "kpis": r["kpis"], "charts": charts, "note": r["note"],
+            "source": f"server/analytics.py:{section} over data/hospital.db (built from data/knowledge CSVs)"}
+
+
+def run(name: str, args: dict, session_id: str = "") -> dict:
     st = status()
     if not st["ready"]:
-        return {"error": st["error"] or "The hospital database is still being prepared (about 1-2 minutes on first start). Please ask again shortly."}
+        return {"error": st["error"] or "The hospital database is still being prepared (about 1 minute on first start). Please ask again shortly."}
+    args = {k: v for k, v in (args or {}).items() if v not in (None, "")}
     try:
-        return _FUNCS[name](**{k: v for k, v in (args or {}).items() if v not in (None, "")})
+        if name in ("propose_add_doctor", "propose_update_doctor", "propose_remove_doctor"):
+            return _doctor_tool(name, args, session_id)
+        if name == "hospital_analytics":
+            return _analytics_tool(args)
+        return _FUNCS[name](**args)
     except TypeError as e:
         return {"error": f"Bad arguments for {name}: {e}"}
 

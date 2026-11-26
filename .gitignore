@@ -5,3 +5,4 @@ data/metrics.db*
 data/.cache/
 data/hospital.db
 data/hospital.building
+data/app_state.db

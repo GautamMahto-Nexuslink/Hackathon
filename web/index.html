@@ -3,115 +3,49 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Aarogya Saathi · Hospital Records Voice Assistant</title>
+  <title>Aarogya Saathi · Hospital Intelligence Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/css/app.css?v=__V__" />
+  <script>try { const t = localStorage.getItem("as.theme"); if (t && t !== "system") document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <div class="logo" aria-hidden="true">आ</div>
-    <div>
-      <div class="name">Aarogya Saathi</div>
-      <div class="tag">Voice records assistant · Aranya Multispeciality Hospital (synthetic data)</div>
+<div class="app" id="app">
+  <header class="topbar">
+    <button class="iconbtn" id="navToggle" aria-label="Toggle navigation" data-icon="menu"></button>
+    <a class="brand" href="#/dashboard" style="text-decoration:none;color:inherit">
+      <div class="logo" aria-hidden="true">आ</div>
+      <div class="txt"><div class="name">Aarogya Saathi</div><div class="sub">Aranya Multispeciality Hospital</div></div>
+    </a>
+    <div class="search" id="globalSearch">
+      <span class="ico" data-icon="search"></span>
+      <input id="searchInput" placeholder="Search patients (ID, name, phone) or doctors…" autocomplete="off" aria-label="Global search" />
+      <div class="dropdown hidden" id="searchResults" role="listbox"></div>
     </div>
-  </div>
-  <div class="top-right">
-    <span id="model" class="mono muted"></span>
-    <span id="status" class="pill idle">offline</span>
-  </div>
-</header>
-
-<main class="grid">
-  <!-- TALK -->
-  <section class="card talk">
-    <div class="orb-wrap">
-      <button id="orb" class="orb" aria-label="Start voice session">
-        <span class="ring" id="ring"></span>
-        <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
-      </button>
-      <div id="orbLabel" class="orb-label">Tap to start · hands-free after that</div>
-    </div>
-
-    <div class="latency">
-      <div>
-        <div class="kpi-label">Response latency</div>
-        <div class="kpi"><span id="latLast">–</span><small>ms</small></div>
-        <div class="muted small">end of speech → first audio</div>
+    <div class="top-right">
+      <span class="chip synthetic" title="All data in this application is synthetic">Synthetic data</span>
+      <span class="chip" id="todayChip"></span>
+      <div style="position:relative">
+        <button class="iconbtn" id="notifBtn" aria-label="Notifications" data-icon="bell"></button>
+        <div class="dropdown hidden" id="notifList" style="left:auto;right:0;width:340px"></div>
       </div>
-      <div class="lat-side">
-        <div><span class="muted small">p50</span> <b id="latP50">–</b></div>
-        <div><span class="muted small">p95</span> <b id="latP95">–</b></div>
-        <div><span class="muted small">turns</span> <b id="latN">0</b></div>
-      </div>
+      <div class="profile"><div class="avatar">HS</div><div class="who small"><div style="font-weight:600">Hospital staff</div><div class="muted tiny">Demo user</div></div></div>
     </div>
-    <canvas id="spark" height="44" aria-label="latency history"></canvas>
-
-    <div class="meters">
-      <div class="meter"><span>Mic</span><div class="bar"><i id="micLvl"></i></div></div>
-      <div class="meter"><span>Saathi</span><div class="bar agent"><i id="agentLvl"></i></div></div>
-    </div>
-
-    <div class="controls">
-      <label class="field">Environment
-        <select id="profile">
-          <option value="quiet" selected>Quiet room (office, consultation)</option>
-          <option value="noisy">Noisy area (OPD, ward, reception)</option>
-        </select>
-      </label>
-      <label class="field">Voice
-        <select id="voice">
-          <option>Kore</option><option>Puck</option><option>Aoede</option><option>Charon</option><option>Leda</option>
-        </select>
-      </label>
-    </div>
-
-    <form id="textForm" class="textbox">
-      <input id="textIn" placeholder="Or type a question…" autocomplete="off" />
-      <button>Send</button>
-    </form>
-
-    <details class="script" open>
-      <summary>Try asking</summary>
-      <ol>
-        <li><b>Totals:</b> "How many patients have visited the hospital in total? And how many died?"</li>
-        <li><b>Hinglish, by ID:</b> "Patient number 18 ki medical history batao." Then interrupt: "ruko, unki death kaise hui?"</li>
-        <li><b>By name:</b> "Mrunal Chavan ki details chahiye." (3 patients share this name, so the assistant asks which one)</li>
-        <li><b>Labs:</b> "PAT005271 ka HbA1c saal dar saal kaisa raha?"</li>
-        <li><b>Vaccination:</b> "How many patients took both dose 1 and dose 2 of the COVID vaccine?"</li>
-        <li><b>Departments & doctors:</b> "Hospital mein kaun kaun se departments hain?" or "Which surgeons operate on Monday?"</li>
-        <li><b>Any statistic:</b> "Which year had the most admissions?" or "How many women over 60 have hypertension?"</li>
-        <li><b>Policy:</b> "ICU ka ek din ka charge kitna hai?" or "What are the visiting hours?"</li>
-      </ol>
-    </details>
-  </section>
-
-  <!-- CONVERSATION -->
-  <section class="card convo">
-    <div class="card-head"><h2>Conversation</h2><span id="langNow" class="lang"></span></div>
-    <div id="log" class="log" aria-live="polite">
-      <div class="empty">Start a session and ask in English, Hindi, Hinglish, Marathi, Tamil, Telugu or Bengali.</div>
-    </div>
-  </section>
-
-  <!-- SOURCES / METRICS -->
-  <section class="card side">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="sources">Sources</button>
-      <button class="tab" data-tab="metrics">Metrics</button>
-    </nav>
-    <div class="tabpane active" id="tab-sources">
-      <div id="trace" class="trace"></div>
-      <div id="sources" class="sources"><div class="empty">Every database lookup the assistant makes appears here, so answers can be verified.</div></div>
-    </div>
-    <div class="tabpane" id="tab-metrics">
-      <div class="kpis" id="kpis"></div>
-      <div class="muted small" id="costNote"></div>
-    </div>
-  </section>
-</main>
-
-<script src="/static/app.js" type="module"></script>
+  </header>
+  <nav class="sidebar" id="sidebar">
+    <a class="nav" href="#/dashboard" data-route="dashboard"><span data-icon="dashboard"></span><span class="lbl">Dashboard</span></a>
+    <a class="nav" href="#/patients" data-route="patients"><span data-icon="users"></span><span class="lbl">Patients</span></a>
+    <a class="nav" href="#/doctors" data-route="doctors"><span data-icon="stethoscope"></span><span class="lbl">Doctors</span></a>
+    <a class="nav" href="#/analytics" data-route="analytics"><span data-icon="chart"></span><span class="lbl">Analytics</span></a>
+    <a class="nav" href="#/operations" data-route="operations"><span data-icon="building"></span><span class="lbl">Hospital Operations</span></a>
+    <a class="nav" href="#/assistant" data-route="assistant"><span data-icon="bot"></span><span class="lbl">AI Assistant</span></a>
+    <a class="nav" href="#/settings" data-route="settings"><span data-icon="settings"></span><span class="lbl">Settings</span></a>
+    <div class="side-foot">Synthetic dataset · 10,000 patients · 2006–2026. Not real patient data.</div>
+  </nav>
+  <main class="main" id="main"></main>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="/static/vendor/chart.umd.min.js?v=__V__"></script>
+<script type="module" src="/static/js/main.js?v=__V__"></script>
 </body>
 </html>

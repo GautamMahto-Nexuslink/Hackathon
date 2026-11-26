@@ -11,7 +11,9 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, hospital, metrics
+import threading
+
+from . import api, config, hospital, metrics
 from .live import LiveBridge
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -20,8 +22,27 @@ log = logging.getLogger("aarogya")
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    hospital.ensure_db_async()   # builds data/hospital.db from the CSVs on first start (~15 s)
+    hospital.ensure_db_async()   # builds data/hospital.db from the CSVs on first start (about 1 minute)
+    threading.Thread(target=_warm_up, daemon=True, name="warm-up").start()
     yield
+
+
+def _warm_up():
+    """Add any missing indexes and pre-compute the unfiltered dashboard/analytics so first page loads are instant."""
+    import time
+    from . import analytics
+    while not hospital.status()["ready"]:
+        time.sleep(2)
+    try:
+        hospital.ensure_indexes()
+        t0 = time.time()
+        api.dashboard()
+        for name in analytics.SECTIONS:
+            analytics.section(name, {})
+        api.operations()
+        log.info("analytics cache warmed in %.1fs", time.time() - t0)
+    except Exception:  # noqa: BLE001
+        log.exception("warm-up failed")
 
 
 app = FastAPI(title="Aarogya Saathi - Hospital Records Voice Assistant", lifespan=lifespan)
@@ -39,19 +60,20 @@ async def no_stale_assets(request, call_next):
 @app.get("/")
 async def index():
     html = (config.WEB_DIR / "index.html").read_text(encoding="utf-8")
-    ver = int(max((config.WEB_DIR / f).stat().st_mtime for f in ("app.js", "style.css", "worklets.js")))
-    for asset in ("/static/app.js", "/static/style.css"):
-        html = html.replace(f'"{asset}"', f'"{asset}?v={ver}"')   # versioned URLs: a new build can never hit a stale cache
+    ver = int(max(p.stat().st_mtime for p in config.WEB_DIR.rglob("*") if p.is_file()))
+    html = html.replace("__V__", str(ver))   # versioned asset URLs: a new build can never hit a stale cache
     return HTMLResponse(html, headers={"Cache-Control": "no-cache, must-revalidate"})
 
 
 app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
+app.include_router(api.router)
 
 
 @app.get("/api/health")
 async def health():
     return {"ok": True, "model": config.LIVE_MODEL, "credentials": config.has_credentials(),
-            "backend": "vertex" if config.USE_VERTEX else "gemini-api", "hospital_db": hospital.status()}
+            "backend": "vertex" if config.USE_VERTEX else "gemini-api", "hospital_db": hospital.status(),
+            "admin_token_required": bool(config.ADMIN_TOKEN), "voice": config.VOICE_NAME}
 
 
 @app.get("/api/metrics")
@@ -69,6 +91,7 @@ async def ws_endpoint(ws: WebSocket):
     except (WebSocketDisconnect, json.JSONDecodeError):
         return
     bridge = LiveBridge(ws, session_id, opts)
+    api.SESSIONS[session_id] = bridge
     log.info("session %s started", session_id)
     await bridge.emit({"type": "hello", "session_id": session_id})
     runner = asyncio.create_task(bridge.run())
@@ -89,6 +112,12 @@ async def ws_endpoint(ws: WebSocket):
             if t == "text" and msg.get("text"):
                 await bridge.emit({"type": "transcript", "role": "user", "text": msg["text"], "final": True, "typed": True})
                 bridge.push("text", msg["text"])
+            elif t == "stop_response":
+                bridge.drop_audio = True          # silence the rest of the current answer
+                await bridge.emit({"type": "response_stopped"})
+            elif t == "set_language" and msg.get("language"):
+                bridge.push("text", f"(System: from now on reply only in {msg['language']}.)" if msg["language"] != "Auto"
+                            else "(System: from now on reply in the same language the user speaks.)")
             elif t == "latency" and isinstance(msg.get("ms"), (int, float)):
                 metrics.record(session_id, "response_latency_ms", float(msg["ms"]))
             elif t == "stop":
@@ -100,6 +129,7 @@ async def ws_endpoint(ws: WebSocket):
         pass
     finally:
         bridge.closed = True
+        api.SESSIONS.pop(session_id, None)
         runner.cancel()
         try:
             await runner
