@@ -30,6 +30,7 @@ There is no e-mail service, so doctor e-mails stay **pending verification** and 
 | **Hospital Operations** | Currently admitted patients, upcoming operation-theatre (OT) bookings, the OT weekly allocation, unavailable doctors, staffing, pending claims and outstanding balances |
 | **AI Assistant** | Voice and text chat in English, Hindi, Hinglish, Marathi, Tamil, Telugu and Bengali, with language and voice selection, a stop-response button, saved history, suggested questions, inline charts, confirmation cards for doctor changes, a Sources panel (dataset, function, filters, record count, timing) and a Metrics panel |
 | **AI Patient Registration** | Receptionist talks to the patient (English, Hindi, Hinglish); the assistant asks one question at a time and fills the visible form, which stays in sync both ways. Duplicate detection, masked identification and verification of returning patients, emergency escalation, doctor and slot recommendation, and a final **Confirm Registration** screen |
+| **AI consultation scribe** | On the doctor's consultation page: the doctor dictates (English, Hindi, Hinglish) and the form fills in - notes, ICD-10 diagnoses, prescriptions, lab tests, referral, follow-up slot. Names are matched to the hospital catalogues (common abbreviations and brands such as URTI, T2DM, Dolo 650 understood); unclear names are offered as choices, never guessed; allergy warnings are spoken. It records only what the doctor says, never suggests a diagnosis or medicine, and nothing is saved until the doctor clicks **Confirm** (editing the form withdraws a prepared card) |
 | **Appointments** | List, week calendar, today and arrivals, needs-reassignment and (admin) trends. Statuses: Pending Confirmation, Confirmed, Patient Arrived, In Consultation, Completed, Cancelled, No Show, Rescheduled |
 | **Users & roles / Audit log** | Approvals, accounts, roles and permissions matrix, password resets; every sign-in, proposal, confirmation, cancellation, denial and record view |
 | **Settings** | Theme, assistant defaults, hospital settings (slot length, booking window, reschedule limit…), system status |
@@ -52,7 +53,7 @@ On the first start, or after a schema change, the server builds `data/hospital.d
 Verification commands:
 
 ```bash
-uv run python scripts/test_portal.py          # 112 role / RBAC / registration / allocation / scheduling / confirmation checks (isolated sandbox copy of the data)
+uv run python scripts/test_portal.py          # 124 role / RBAC / scribe / registration / allocation / scheduling / confirmation checks (isolated sandbox copy of the data)
 uv run python scripts/verify_analytics.py     # 33 dashboard/analytics figures vs direct pandas calculations on the CSVs
 uv run python scripts/validate_dataset.py     # dataset integrity (keys, dates, ages, schedules, codes...)
 uv run python scripts/generate_patient_report.py PAT000001 [--format json]
@@ -79,6 +80,7 @@ data:  data/knowledge/*.csv ─► data/hospital.db (historical records; new pat
 | [server/actions.py](server/actions.py) | Universal confirm-before-write workflow: pending actions, permission and owner checks, expiry, run-once, audit |
 | [server/scheduling.py](server/scheduling.py) | Availability, slots, leave, appointments, triage, reason-to-department routing and explainable doctor allocation |
 | [server/registration.py](server/registration.py) · [server/clinical.py](server/clinical.py) | Patient registration / identification / updates; consultation workspace |
+| [server/consult_assist.py](server/consult_assist.py) | AI consultation scribe: tools, catalogue matching and the server-side draft for one appointment (voice mode `consultation`) |
 | [server/users_admin.py](server/users_admin.py) · [server/store.py](server/store.py) | Accounts, approvals, settings; the operational state database |
 | [server/reg_assist.py](server/reg_assist.py) · [server/portal_api.py](server/portal_api.py) | Voice registration tools and server-side form draft; REST API for the portal |
 | [server/analytics.py](server/analytics.py) | All analytics as SQL over the real records. Returns chart specs with definitions; results are cached and the cache is cleared on any change |

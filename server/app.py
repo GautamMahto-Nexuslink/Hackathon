@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 import threading
 
-from . import api, auth, config, hospital, metrics, portal_api, reg_assist, store
+from . import api, auth, config, consult_assist, hospital, metrics, portal_api, reg_assist, store
 from .live import LiveBridge
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -98,15 +98,22 @@ async def ws_endpoint(ws: WebSocket):
         opts = json.loads(first) if first else {}
     except (WebSocketDisconnect, json.JSONDecodeError):
         return
-    mode = "registration" if opts.get("mode") == "registration" else "assistant"
-    allowed = bool(user) and user["status"] == "active" and not user["must_change_password"] and (
-        auth.has(user, "registration.assistant") if mode == "registration" else (auth.has(user, "assistant.full") or auth.has(user, "assistant.doctor")))
+    mode = opts.get("mode") if opts.get("mode") in ("registration", "consultation") else "assistant"
+    need = {"registration": lambda: auth.has(user, "registration.assistant"), "consultation": lambda: auth.has(user, "clinical.write"),
+            "assistant": lambda: auth.has(user, "assistant.full") or auth.has(user, "assistant.doctor")}[mode]
+    allowed = bool(user) and user["status"] == "active" and not user["must_change_password"] and need()
     if not allowed:
         store.audit("voice_session", "denied", {"mode": mode}, user=user, domain="security")
         await ws.send_text(json.dumps({"type": "error", "message": "Please sign in with an account that may use this assistant."}))
         await ws.close(code=4403)
         return
-    bridge = LiveBridge(ws, session_id, opts, user=user, mode=mode)
+    try:
+        bridge = LiveBridge(ws, session_id, opts, user=user, mode=mode)
+    except PermissionError as e:              # consultation scribe: not this doctor's appointment / patient not arrived
+        store.audit("voice_session", "denied", {"mode": mode, "appointment_id": opts.get("appointment_id"), "reason": str(e)}, user=user, domain="security")
+        await ws.send_text(json.dumps({"type": "error", "message": str(e)}))
+        await ws.close(code=4403)
+        return
     api.SESSIONS[session_id] = bridge
     log.info("session %s started", session_id)
     await bridge.emit({"type": "hello", "session_id": session_id})
@@ -140,6 +147,14 @@ async def ws_endpoint(ws: WebSocket):
                     bridge.push("text", note)
             elif t == "reg_event" and bridge.reg is not None:
                 note = await asyncio.to_thread(reg_assist.apply_event, bridge.reg, msg)
+                if note:
+                    bridge.push("text", note)
+            elif t == "consult_patch" and bridge.consult is not None and isinstance(msg.get("form"), dict):
+                note = await asyncio.to_thread(consult_assist.apply_patch, bridge.consult, msg["form"])
+                if note:
+                    bridge.push("text", note)
+            elif t == "consult_event" and bridge.consult is not None:
+                note = await asyncio.to_thread(consult_assist.apply_event, bridge.consult, msg)
                 if note:
                     bridge.push("text", note)
             elif t == "latency" and isinstance(msg.get("ms"), (int, float)):

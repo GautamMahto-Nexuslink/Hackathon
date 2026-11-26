@@ -379,6 +379,55 @@ def main() -> int:
         check("Voice: a different person's name starts a fresh new-patient draft (no carry-over)",
               dr2.patient_type == "new" and dr2.existing is None and dr2.fields.get("first_name") == "Sneha" and ev[-1].get("switched"))
         check("Voice flow prepares a confirm card, saves nothing", out.get("ok") and out.get("action_id") and not hospital.q("SELECT 1 FROM patient_index WHERE first_name='Sunita' AND last_name='Rao' AND date_of_birth='1985-03-02'"), str(out)[:200])
+        # ------------------------------------------------------------ AI consultation scribe (no LLM needed: tools, draft, permissions)
+        import json as _json
+        from server import actions, consult_assist as ca
+        check("Scribe resolves abbreviations safely (URTI is not Urticaria)", ca.resolve("diagnosis", "URTI")["match"]["code"] == "J06.9"
+              and ca.resolve("diagnosis", "type 2 diabetes")["match"]["code"] == "E11.9")
+        check("Scribe never guesses between formulary forms", "candidates" in ca.resolve("medicine", "paracetamol 650")
+              and ca.resolve("medicine", "dolo 650")["match"]["name"] == "Paracetamol tablet" and ca.resolve("medicine", "ibuprofen") == {"candidates": []})
+        check("Scribe has no SQL / data-dump tools", not ({"run_sql", "patient_details", "hospital_analytics", "find_patients"} & ca.TOOL_NAMES))
+        sday = next_workday("DOC0071", date.today() + timedelta(days=1))
+        sfree = [s["time"] for s in scheduling.day_slots("DOC0071", sday)["slots"] if s["available"]]
+        appt_s = confirm(rec, rec.post("/api/appointments", json={"patient_id": "PAT000057", "doctor_id": "DOC0071", "appt_date": sday.isoformat(), "appt_time": sfree[0],
+                                                                  "reason": "Review"}, headers=H).json()["action_id"])["result"]["appointment_id"]
+        d71 = auth.find_user("doc0071@example.com")
+
+        def denied(u, appt):
+            try:
+                ca.ConsultationDraft(u, "S-t", appt)
+                return False
+            except PermissionError:
+                return True
+        check("Scribe refuses a patient who has not arrived", denied(d71, appt_s))
+        confirm(rec, rec.post(f"/api/appointments/{appt_s}/status", json={"status": "Patient Arrived"}, headers=H).json()["action_id"])
+        check("Scribe refuses another doctor's appointment", denied(drow, appt_s))
+        with rec.websocket_connect("/ws") as ws:
+            ws.send_text(_json.dumps({"mode": "consultation", "appointment_id": appt_s}))
+            check("Receptionist cannot open the consultation scribe", ws.receive_json()["type"] == "error")
+        with doc.websocket_connect("/ws") as ws:
+            ws.send_text(_json.dumps({"mode": "consultation", "appointment_id": appt_s}))
+            check("Doctor cannot open the scribe on another doctor's appointment", "another doctor" in ws.receive_json().get("message", ""))
+        sd = ca.ConsultationDraft(d71, "S-t", appt_s)
+        ev = []
+        before_n = store.scalar("SELECT COUNT(*) FROM consultations")
+        out = ca.run("update_consultation", {"notes_append": "Sugars high.", "add_diagnoses": [{"diagnosis": "T2DM"}],
+                                             "add_prescriptions": [{"medicine": "Metformin tablet", "frequency": "BD"}], "add_lab_tests": [{"test": "HbA1c"}]}, sd, ev.append)
+        check("Scribe fills the form (consult_form event) and asks for the missing duration",
+              ev[-1]["type"] == "consult_form" and ev[-1]["state"]["diagnoses"][0]["code"] == "E11.9" and ev[-1]["state"]["prescriptions"][0]["frequency"] == "Twice daily"
+              and any("duration" in m for m in out["still_missing"]), str(out)[:200])
+        check("Scribe will not prepare with missing prescription details", not ca.run("prepare_consultation", {}, sd, ev.append).get("ok"))
+        ca.run("update_consultation", {"update_prescription": {"medicine": "metformin", "duration_days": "1 month"}}, sd, ev.append)
+        out = ca.run("prepare_consultation", {}, sd, ev.append)
+        card1 = out.get("action_id")
+        check("Scribe prepares a confirm card and saves nothing", out.get("ok") and store.scalar("SELECT COUNT(*) FROM consultations") == before_n, str(out)[:200])
+        note = ca.apply_patch(sd, {**sd.state(), "notes": "Sugars high. Diet advice given."})
+        check("Doctor's form edit syncs to the scribe and withdraws the stale card",
+              "Diet advice" in sd.notes and "withdrawn" in note and actions.get(card1)["status"] == "cancelled")
+        out = ca.run("prepare_consultation", {}, sd, ev.append)
+        r = confirm(doc71, out["action_id"])
+        check("Scribe entry saved only by the doctor's Confirm", r.get("ok") and store.scalar("SELECT COUNT(*) FROM consultations") == before_n + 1
+              and scheduling.get_appointment(appt_s)["status"] == "Completed", str(r)[:200])
     # ------------------------------------------------------------ real dataset untouched
     after = {p.name: _sha(p) for p in (REAL / "knowledge").glob("*.csv")}
     check("Real dataset files unchanged by the tests", after == REAL_HASHES)

@@ -56,7 +56,7 @@ def _allergy_hits(pid: str, med: dict) -> list[str]:
     return hits
 
 
-def propose_consultation(user: dict, appointment_id: str, data: dict, origin: str = "ui") -> dict:
+def propose_consultation(user: dict, appointment_id: str, data: dict, origin: str = "ui", session_id: str = "") -> dict:
     ap = scheduling.get_appointment(appointment_id)
     if not ap:
         return {"ok": False, "errors": {"_": "Appointment not found."}}
@@ -161,7 +161,8 @@ def propose_consultation(user: dict, appointment_id: str, data: dict, origin: st
     if complete:
         fields.append({"label": "Appointment status", "value": f"{ap['status']} → Completed"})
     preview = {"title": "Confirm consultation record", "summary": f"Clinical entry for {ap['patient_name']} by {ap['doctor_name']}", "fields": fields, "warnings": warn}
-    return actions.propose("clinical", "consultation", user, payload, preview, before={"status": ap["status"]}, target_id=ap["patient_id"], origin=origin)
+    return actions.propose("clinical", "consultation", user, payload, preview, before={"status": ap["status"]}, target_id=ap["patient_id"], origin=origin,
+                           session_id=session_id)
 
 
 def _exec_consultation(a: dict, user: dict) -> dict:

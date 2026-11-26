@@ -25,8 +25,8 @@ from google.genai import types
 
 from datetime import date
 
-from . import config, hospital, metrics, reg_assist
-from .prompts import DOCTOR_ADDENDUM, REGISTRATION_INSTRUCTION, SYSTEM_INSTRUCTION
+from . import config, consult_assist, hospital, metrics, reg_assist
+from .prompts import CONSULT_INSTRUCTION, DOCTOR_ADDENDUM, REGISTRATION_INSTRUCTION, SYSTEM_INSTRUCTION
 
 log = logging.getLogger("aarogya.live")
 
@@ -72,8 +72,10 @@ class LiveBridge:
         self.session_id = session_id
         self.opts = opts
         self.user = user or {}
-        self.mode = mode                       # assistant | registration
+        self.mode = mode                       # assistant | registration | consultation
         self.reg = reg_assist.RegistrationDraft(self.user, session_id) if mode == "registration" else None
+        # consultation scribe: bound to one appointment of the signed-in doctor (raises PermissionError otherwise)
+        self.consult = consult_assist.ConsultationDraft(self.user, session_id, str(opts.get("appointment_id") or "")) if mode == "consultation" else None
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=400)
         self.current_user_text = ""
         self.drop_audio = False        # "Stop response": mute the rest of the current answer
@@ -144,6 +146,24 @@ class LiveBridge:
     def _instruction(self) -> str:
         if self.mode == "registration":
             return REGISTRATION_INSTRUCTION.replace("{today}", date.today().strftime("%d %B %Y"))
+        if self.mode == "consultation":
+            ctx = consult_assist.patient_context(self.consult)
+            ap = self.consult.ap
+            pat = hospital.q("SELECT gender, date_of_birth FROM patient_index WHERE user_id=?", (ap["patient_id"],))
+            age = ""
+            if pat and pat[0].get("date_of_birth"):
+                b = date.fromisoformat(pat[0]["date_of_birth"])
+                t = date.today()
+                age = f"{t.year - b.year - ((t.month, t.day) < (b.month, b.day))} years"
+            vals = {"doctor": self.user.get("full_name") or "the doctor", "patient": f"{ap['patient_name']} ({ap['patient_id']})", "age": age or "age unknown",
+                    "gender": (pat[0]["gender"] if pat else "") or "gender not recorded", "appointment_id": ap["appointment_id"], "appt_date": ap["appt_date"],
+                    "reason": ap.get("reason") or "", "allergies": ", ".join(ctx["allergies"]) if isinstance(ctx["allergies"], list) else ctx["allergies"],
+                    "meds": ", ".join(ctx["active_medicines"]) if isinstance(ctx["active_medicines"], list) else ctx["active_medicines"],
+                    "today": date.today().strftime("%d %B %Y")}
+            out = CONSULT_INSTRUCTION
+            for k, v in vals.items():
+                out = out.replace("{" + k + "}", str(v))
+            return out
         base = SYSTEM_INSTRUCTION
         if self.user.get("role") == "doctor":
             base += "\n" + DOCTOR_ADDENDUM.format(name=self.user.get("full_name", ""), doctor_id=self.user.get("doctor_id", ""),
@@ -154,6 +174,8 @@ class LiveBridge:
         return base
 
     def _declarations(self) -> list[dict]:
+        if self.mode == "consultation":
+            return consult_assist.DECLARATIONS
         return reg_assist.DECLARATIONS if self.mode == "registration" else hospital.declarations_for(self.user)
 
     # ---- main loop ------------------------------------------------------------
@@ -170,9 +192,10 @@ class LiveBridge:
                     self.session, attempts = session, 0
                     await self.emit({"type": "status", "state": "live", "model": config.LIVE_MODEL, "resumed": not first})
                     if first:
-                        await session.send_realtime_input(text="(Registration session started at the reception desk. Greet the patient and ask if they have visited before.)"
-                                                          if self.mode == "registration" else
-                                                          "(Session started at the hospital help desk. Greet the user in one short sentence.)")
+                        await session.send_realtime_input(text={
+                            "registration": "(Registration session started at the reception desk. Greet the patient and ask if they have visited before.)",
+                            "consultation": "(Consultation scribe started. Say in one short sentence that you are ready for dictation.)"}.get(
+                            self.mode, "(Session started at the hospital help desk. Greet the user in one short sentence.)"))
                         first = False
                     up = asyncio.create_task(self._uplink(session))
                     try:
@@ -301,6 +324,8 @@ class LiveBridge:
         try:
             if self.mode == "registration":
                 result = await asyncio.to_thread(reg_assist.run, fc.name, args, self.reg, events.append)
+            elif self.mode == "consultation":
+                result = await asyncio.to_thread(consult_assist.run, fc.name, args, self.consult, events.append)
             else:
                 result = await asyncio.to_thread(hospital.run, fc.name, args, self.session_id, self.user)
             if "error" not in result:
