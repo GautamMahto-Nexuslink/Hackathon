@@ -41,18 +41,47 @@ def _closest(items: list[dict], value: str, n: int = 4) -> list[str]:
     return [x["name"] for x in items if v and v[:4] in (x["name"] or "").lower()][:n]
 
 
+# Drug classes for allergy checks: an allergy to the class (as written in the record or reported by the patient) also matches
+# every member, and some related classes get a cross-reactivity caution. Matching is on explicit drug names, never on
+# fragments like "sulph", so ferrous sulphate or clopidogrel bisulfate are not flagged as sulfonamides.
+ALLERGY_CLASSES = [
+    (("penicillin", "amoxicillin", "ampicillin"), ("amoxicillin", "ampicillin", "penicillin", "piperacillin", "cloxacillin", "flucloxacillin"), "penicillin-class antibiotic", ""),
+    (("penicillin", "amoxicillin", "ampicillin"), ("cefalexin", "cefixime", "ceftriaxone", "cefazolin", "cefuroxime", "cefpodoxime", "meropenem"), "",
+     "possible cross-reactivity with the recorded penicillin allergy - use with caution"),
+    (("nsaid", "ibuprofen", "diclofenac", "painkiller"), ("aceclofenac", "diclofenac", "ibuprofen", "naproxen", "mefenamic", "ketorolac", "etoricoxib",
+                                                          "nimesulide", "piroxicam", "aspirin", "acetylsalicylic"), "NSAID", ""),
+    (("aspirin",), ("aspirin", "acetylsalicylic"), "aspirin", ""),
+    (("aspirin",), ("aceclofenac", "diclofenac", "ibuprofen", "naproxen", "mefenamic", "ketorolac"), "", "NSAID cross-sensitivity possible with the recorded aspirin allergy"),
+    (("sulfonamide", "sulfa drug", "sulpha drug", "sulfa ", "sulpha "), ("sulfamethoxazole", "cotrimoxazole", "co-trimoxazole", "sulfasalazine", "sulfadiazine"),
+     "sulfonamide", ""),
+]
+
+
+def _allergy_match(allergy_text: str, names: set[str]) -> str:
+    """'' if no match, otherwise how the medicine relates to the allergy."""
+    al = f" {allergy_text.lower()} "
+    for n in names:
+        if n and (al.strip() in n or n.split()[0] in al):
+            return "same medicine"
+    for triggers, members, cls, caution in ALLERGY_CLASSES:
+        if any(t in al for t in triggers) and any(m in n for n in names for m in members):
+            return caution or f"{cls} - same drug class as the recorded allergy"
+    return ""
+
+
 def _allergy_hits(pid: str, med: dict) -> list[str]:
     hits = []
-    names = {(med.get("name") or "").lower(), (med.get("generic") or "").lower()}
+    names = {(med.get("name") or "").lower(), (med.get("generic") or "").lower()} - {""}
     for a in q("SELECT allergen, reaction, severity FROM patient_allergies WHERE user_id=? AND current_status != 'Resolved'", (pid,)):
-        al = (a["allergen"] or "").lower()
-        if al and any(al in n or (n and n.split()[0] in al) for n in names if n):
-            hits.append(f"{a['allergen']} allergy recorded ({a['reaction']}, {a['severity']})")
+        why = _allergy_match(a["allergen"] or "", names)
+        if why:
+            hits.append(f"{a['allergen']} allergy recorded ({a['reaction']}, {a['severity']}): {why}")
     intake = store.row("SELECT reported FROM patient_intake WHERE patient_id=?", (pid,))
     if intake:
-        rep = (json.loads(intake["reported"] or "{}").get("allergies") or "").lower()
-        if rep and any(n and n.split()[0] in rep for n in names):
-            hits.append(f"Patient-reported allergy: {rep}")
+        rep = (json.loads(intake["reported"] or "{}").get("allergies") or "").strip()
+        why = _allergy_match(rep, names) if rep and rep.lower() not in ("none", "no", "nil", "no known allergies") else ""
+        if why:
+            hits.append(f"Patient-reported allergy (unverified): {rep}: {why}")
     return hits
 
 

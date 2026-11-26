@@ -161,6 +161,7 @@ def resolve(kind: str, query: str) -> dict:
             return {"match": hit}
     else:
         items, key = cat["lab_tests"], "name"
+        qv = re.sub(r"\b(tests?|levels?|report|checkup|check|karwao|karao|karna)\b", " ", qv, flags=re.I).strip() or qv   # generic words match every test
         alias = LAB_ALIASES.get(_norm(qv))
         if alias:
             qv = alias

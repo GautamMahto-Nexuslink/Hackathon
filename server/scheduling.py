@@ -221,7 +221,7 @@ EMERGENCY_TERMS = [
     "behosh", "saans nahi", "saans nahi aa", "dil ka daura", "khoon beh", "zeher", "accident ho", "बेहोश", "सांस नहीं", "दिल का दौरा", "खून बह", "ज़हर",
 ]
 DEPT_RULES: list[tuple[str, list[str]]] = [
-    ("Cardiology", ["chest pain", "chest discomfort", "chest tightness", "palpitation", "heart", "blood pressure", "high bp", "bp high", "hypertension",
+    ("Cardiology", ["chest pain", "chest discomfort", "chest tightness", "palpitation", "heart", "blood pressure", "high bp", "bp high", " bp ", "bp check", "hypertension",
                     "cardiac", "seene", "seene mein dard", "dil", "ghabrahat", "सीने", "दिल"]),
     ("Endocrinology", ["diabetes", "sugar", "blood sugar", "thyroid", "hormone", "insulin", "madhumeh", "मधुमेह", "शुगर", "थायराइड"]),
     ("Pulmonology", ["cough", "breathless", "breathing problem", "asthma", "wheez", "tuberculosis", " tb ", "copd", "lung", "khansi", "saans", "खांसी", "सांस"]),
@@ -270,6 +270,10 @@ def classify_reason(reason: str, age: int | None = None) -> dict:
             break
     else:
         out = _catalog_match(s)
+    fever = next((f for f in (" fever", "bukhar", "बुखार", "viral") if f in s), None)
+    if out["department"] == "Neurology" and fever:     # headache / body ache with fever is a systemic illness, seen first in General Medicine
+        out = {**out, "department": "General Medicine", "matched": fever.strip(),
+               "explanation": f"The reported reason mentions '{out['matched']}' together with '{fever.strip()}'; fever with headache or body ache is assessed first in General Medicine."}
     if age is not None and age < 14 and out["department"] in ("General Medicine", "Pulmonology", "Gastroenterology", "Endocrinology", "Neurology",
                                                               "Dermatology", "Psychiatry", "Cardiology"):
         out = {**out, "department": "Pediatrics", "explanation": out["explanation"] + f" The patient is {age} years old, so Pediatrics assesses this first."}

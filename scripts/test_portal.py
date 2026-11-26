@@ -386,6 +386,13 @@ def main() -> int:
               and ca.resolve("diagnosis", "type 2 diabetes")["match"]["code"] == "E11.9")
         check("Scribe never guesses between formulary forms", "candidates" in ca.resolve("medicine", "paracetamol 650")
               and ca.resolve("medicine", "dolo 650")["match"]["name"] == "Paracetamol tablet" and ca.resolve("medicine", "ibuprofen") == {"candidates": []})
+        from server.clinical import _allergy_match
+        check("Allergy check covers drug classes (penicillin -> amoxicillin, NSAID -> aceclofenac) without false sulfa alarms",
+              bool(_allergy_match("Penicillin", {"amoxicillin + clavulanate tablet"})) and bool(_allergy_match("NSAIDs (ibuprofen, diclofenac)", {"aceclofenac tablet"}))
+              and not _allergy_match("Sulfonamides (sulfa drugs)", {"ferrous sulphate tablet", "ferrous sulphate"}) and not _allergy_match("Penicillin", {"paracetamol tablet"}))
+        check("Fever with headache routes to General Medicine, plain headache to Neurology",
+              scheduling.classify_reason("fever with body ache and headache")["department"] == "General Medicine"
+              and scheduling.classify_reason("headache and dizziness")["department"] == "Neurology")
         check("Scribe has no SQL / data-dump tools", not ({"run_sql", "patient_details", "hospital_analytics", "find_patients"} & ca.TOOL_NAMES))
         sday = next_workday("DOC0071", date.today() + timedelta(days=1))
         sfree = [s["time"] for s in scheduling.day_slots("DOC0071", sday)["slots"] if s["available"]]
