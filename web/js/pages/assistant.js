@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { chartCard, lineChart } from "../charts.js";
 import { icon } from "../icons.js";
-import { $, $$, actionCard, esc, h, num, toast } from "../ui.js";
+import { $, $$, actionCard, esc, h, num, role, toast } from "../ui.js";
 
 const LANG_BADGE = { hi: "हिन्दी", ta: "தமிழ்", hinglish: "Hinglish", tanglish: "Tanglish", en: "English", mr: "मराठी" };
 const TOOL_LABEL = {
@@ -22,6 +22,8 @@ const SUGGESTIONS = ["How many patients visited the hospital in 2025?", "Find pa
   "Which department received the most patients?", "How many insurance claims were rejected?", "Which operations are scheduled next week?",
   "Add a new cardiologist named Dr. Rahul Sharma", "Kitne logon ko diabetes hai?"];
 
+const DOCTOR_SUGGESTIONS = ["Who are my patients today?", "Show my appointments for tomorrow", "Summarise the medical history of my patient PAT000013",
+  "Latest HbA1c results of PAT000013", "Which doctors are available on Monday in Cardiology?", "What is the hospital's cancellation policy?"];
 const S = {
   ws: null, connected: false, micOn: false, capCtx: null, playCtx: null, cap: null, player: null, stream: null, sessionId: "",
   noiseFloor: 0.01, voicedFrames: 0, lastVoice: 0, awaiting: false, agentLevel: 0, speaking: false,
@@ -31,7 +33,7 @@ const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch { re
 
 export function render(root) {
   S.root = root;
-  root.innerHTML = `<div class="page-head"><div><h1>AI Assistant</h1><div class="sub">Ask by voice or text in English, Hindi, Hinglish, Marathi, Tamil, Telugu or Bengali. Answers come only from the hospital database.</div></div></div>
+  root.innerHTML = `<div class="page-head"><div><h1>AI Assistant</h1><div class="sub">Ask by voice or text in English, Hindi, Hinglish, Marathi, Tamil, Telugu or Bengali. Answers come only from the hospital database${role() === "doctor" ? " - limited to your own patients and schedule" : ""}.</div></div></div>
   <div class="assistant">
     <div class="card chat">
       <div class="chat-toolbar">
@@ -45,7 +47,7 @@ export function render(root) {
         <button class="btn sm ghost" id="aClear" title="Clear conversation">${icon("trashcan", 14)} Clear</button>
       </div>
       <div class="chat-log" id="aLog" aria-live="polite"></div>
-      <div class="suggest" id="aSuggest">${SUGGESTIONS.map((s) => `<button>${esc(s)}</button>`).join("")}</div>
+      <div class="suggest" id="aSuggest">${(role() === "doctor" ? DOCTOR_SUGGESTIONS : SUGGESTIONS).map((s) => `<button>${esc(s)}</button>`).join("")}</div>
       <div class="chat-input">
         <button class="mic" id="aMic" aria-label="Start voice input" title="Voice: tap to talk hands-free">${icon("mic", 20)}</button>
         <div style="width:90px" title="Microphone level"><div class="meter"><i id="aMicLvl"></i></div><div class="tiny muted" id="aMicLbl">mic off</div></div>
@@ -99,7 +101,7 @@ async function connect() {
     S.ws = new WebSocket(`${proto}://${location.host}/ws`);
     S.ws.binaryType = "arraybuffer";
     S.ws.onopen = () => {
-      S.ws.send(JSON.stringify({ profile: $("#aProfile", S.root).value, voice: $("#aVoice", S.root).value, language: $("#aLang", S.root).value }));
+      S.ws.send(JSON.stringify({ mode: "assistant", profile: $("#aProfile", S.root).value, voice: $("#aVoice", S.root).value, language: $("#aLang", S.root).value }));
       S.connected = true; resolve();
     };
     S.ws.onerror = () => reject(new Error("Could not connect to the voice server"));
@@ -336,10 +338,11 @@ async function renderMetrics() {
 }
 
 // ---------------------------------------------------------------- history
-function saveHistory() { try { localStorage.setItem("as.chat", JSON.stringify(S.history.slice(-150))); } catch {} }
-function welcome() { sys("Ask about any patient, doctor, department or hospital statistic. Doctor changes always need your click on Confirm."); }
+const HKEY = () => `as.chat.${(window.__asUser || "") || "anon"}`;
+function saveHistory() { try { localStorage.setItem(HKEY(), JSON.stringify(S.history.slice(-150))); } catch {} }
+function welcome() { sys(role() === "doctor" ? "Ask about your appointments and your patients' records. Other patients' records are not accessible." : "Ask about any patient, doctor, department or hospital statistic. Doctor changes always need your click on Confirm."); }
 function loadHistory() {
-  try { S.history = JSON.parse(localStorage.getItem("as.chat") || "[]"); } catch { S.history = []; }
+  try { S.history = JSON.parse(localStorage.getItem(HKEY()) || "[]"); } catch { S.history = []; }
   if (S.history.length) {
     S.history.forEach((m) => bubble(m.role, m.text, m.meta || ""));
     sys("↑ Earlier conversation (saved in this browser; the assistant does not remember it in a new session)");

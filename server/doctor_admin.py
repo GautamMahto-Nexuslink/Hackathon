@@ -11,21 +11,15 @@ HTTP call made by a button click in the UI.
 from __future__ import annotations
 
 import csv
-import json
 import os
 import re
 import sqlite3
-import threading
-import time
-import uuid
 from datetime import date
 from typing import Any
 
-from . import cache, config
-from .hospital import DB_PATH, KDIR, WRITE_LOCK, policies, q, q1, write_connection
+from . import actions, store
+from .hospital import KDIR, WRITE_LOCK, policies, q, q1, write_connection
 
-PENDING_TTL_SECONDS = 600
-STATE_DB = config.DATA_DIR / "app_state.db"
 DOCTORS_CSV = KDIR / "doctors.csv"
 STATUSES = ["Active", "On Leave", "Inactive", "Retired", "Resigned"]
 EMERGENCY = ["Yes - 24x7 (shift-based)", "On-call for emergencies", "No"]
@@ -51,38 +45,6 @@ DOCTOR_REFS = [
     ("referrals", "to_doctor_id"), ("imaging_reports", "radiologist_id"), ("mortality_records", "attending_doctor_id"),
     ("clinical_notes", "author_doctor_id"),
 ]
-_state_lock = threading.Lock()
-
-
-# ---------------------------------------------------------------- state DB (pending actions + audit log)
-def _state_db() -> sqlite3.Connection:
-    c = sqlite3.connect(STATE_DB, timeout=10)
-    c.row_factory = sqlite3.Row
-    c.execute("""CREATE TABLE IF NOT EXISTS pending_actions (action_id TEXT PRIMARY KEY, kind TEXT, doctor_id TEXT, payload TEXT, before TEXT,
-                 preview TEXT, created_at REAL, expires_at REAL, status TEXT, origin TEXT, session_id TEXT, result TEXT, executed_at REAL)""")
-    c.execute("""CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, action_id TEXT, operation TEXT,
-                 doctor_id TEXT, origin TEXT, session_id TEXT, result TEXT, details TEXT)""")
-    return c
-
-
-def audit(action_id: str, operation: str, doctor_id: str, origin: str, session_id: str, result: str, details: Any) -> None:
-    with _state_lock:
-        c = _state_db()
-        c.execute("INSERT INTO audit_log (ts, action_id, operation, doctor_id, origin, session_id, result, details) VALUES (?,?,?,?,?,?,?,?)",
-                  (time.strftime("%Y-%m-%d %H:%M:%S"), action_id, operation, doctor_id, origin, session_id or "", result,
-                   json.dumps(details, ensure_ascii=False, default=str)))
-        c.commit()
-        c.close()
-
-
-def audit_entries(limit: int = 100) -> list[dict]:
-    with _state_lock:
-        c = _state_db()
-        rows = [dict(r) for r in c.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))]
-        c.close()
-    for r in rows:
-        r["details"] = json.loads(r["details"] or "{}")
-    return rows
 
 
 # ---------------------------------------------------------------- normalisation & validation
@@ -324,20 +286,12 @@ def _preview_rows(rec: dict) -> list[dict]:
 
 
 # ---------------------------------------------------------------- propose
-def _store_pending(kind: str, doctor_id: str, payload: dict, before: dict | None, preview: dict, origin: str, session_id: str) -> dict:
-    aid = "ACT-" + uuid.uuid4().hex[:10].upper()
-    now = time.time()
-    with _state_lock:
-        c = _state_db()
-        c.execute("INSERT INTO pending_actions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                  (aid, kind, doctor_id or "", json.dumps(payload), json.dumps(before) if before else "", json.dumps(preview, ensure_ascii=False),
-                   now, now + PENDING_TTL_SECONDS, "pending", origin, session_id or "", "", None))
-        c.commit()
-        c.close()
-    return {"ok": True, "action_id": aid, "kind": kind, "status": "pending", "expires_in_seconds": PENDING_TTL_SECONDS, **preview}
+def _store_pending(kind: str, doctor_id: str, payload: dict, before: dict | None, preview: dict, origin: str, session_id: str,
+                   user: dict | None) -> dict:
+    return actions.propose("doctor", kind, user, payload, preview, before=before, target_id=doctor_id, origin=origin, session_id=session_id)
 
 
-def propose_add(fields: dict, origin: str = "ui", session_id: str = "") -> dict:
+def propose_add(fields: dict, origin: str = "ui", session_id: str = "", user: dict | None = None) -> dict:
     clean, err = normalise(fields)
     rec = {"gender": "Not specified", "operation_fee_range": "Not applicable", "evening_consultation": "", "operation_days": "",
            "operation_start_time": "", "operation_end_time": "", "emergency_availability": "No", "doctor_status": "Active"} | clean
@@ -357,10 +311,10 @@ def propose_add(fields: dict, origin: str = "ui", session_id: str = "") -> dict:
     next_id = q1("SELECT MAX(CAST(substr(doctor_id, 4) AS INTEGER)) FROM doctors") or 0
     preview = {"title": "Confirm doctor addition", "summary": f"Add {rec['doctor_name']} ({rec['specialization']}, {rec['department']})",
                "fields": _preview_rows(rec), "note": f"Doctor ID will be assigned on confirmation (next available: DOC{next_id + 1:04d})."}
-    return _store_pending("add", "", rec, None, preview, origin, session_id)
+    return _store_pending("add", "", rec, None, preview, origin, session_id, user)
 
 
-def propose_update(doctor_ref: str, changes: dict, origin: str = "ui", session_id: str = "") -> dict:
+def propose_update(doctor_ref: str, changes: dict, origin: str = "ui", session_id: str = "", user: dict | None = None) -> dict:
     r = resolve_doctor(doctor_ref)
     if "doctor" not in r:
         return {"ok": False, "kind": "update", **r}
@@ -381,10 +335,10 @@ def propose_update(doctor_ref: str, changes: dict, origin: str = "ui", session_i
     payload = {k: merged[k] for k in merged if k != "doctor_id"}
     preview = {"title": "Confirm doctor update", "summary": f"Update {cur['doctor_name']} ({cur['doctor_id']})", "doctor_id": cur["doctor_id"],
                "doctor": _preview_rows(cur), "changes": diff}
-    return _store_pending("update", cur["doctor_id"], payload, cur, preview, origin, session_id)
+    return _store_pending("update", cur["doctor_id"], payload, cur, preview, origin, session_id, user)
 
 
-def propose_remove(doctor_ref: str, mode: str = "auto", origin: str = "ui", session_id: str = "") -> dict:
+def propose_remove(doctor_ref: str, mode: str = "auto", origin: str = "ui", session_id: str = "", user: dict | None = None) -> dict:
     """mode: auto (delete only if no references, else deactivate) | deactivate | delete."""
     r = resolve_doctor(doctor_ref)
     if "doctor" not in r:
@@ -414,7 +368,7 @@ def propose_remove(doctor_ref: str, mode: str = "auto", origin: str = "ui", sess
     preview = {"title": "Confirm doctor deactivation" if kind == "deactivate" else "Confirm permanent deletion",
                "summary": f"{'Deactivate' if kind == 'deactivate' else 'Delete'} {cur['doctor_name']} ({cur['doctor_id']})",
                "doctor_id": cur["doctor_id"], "doctor": _preview_rows(cur), "dependencies": dep, "impact": impact}
-    return _store_pending(kind, cur["doctor_id"], {}, cur, preview, origin, session_id)
+    return _store_pending(kind, cur["doctor_id"], {}, cur, preview, origin, session_id, user)
 
 
 # ---------------------------------------------------------------- confirm / cancel
@@ -430,42 +384,11 @@ def _export_csv(con: sqlite3.Connection) -> str:
     return str(tmp)
 
 
-def get_action(action_id: str) -> dict | None:
-    with _state_lock:
-        c = _state_db()
-        r = c.execute("SELECT * FROM pending_actions WHERE action_id=?", (action_id,)).fetchone()
-        c.close()
-    if not r:
-        return None
-    d = dict(r)
-    d["preview"] = json.loads(d["preview"] or "{}")
-    d["result"] = json.loads(d["result"]) if d["result"] else None
-    return d
-
-
-def _set_status(action_id: str, status: str, result: Any = None) -> None:
-    with _state_lock:
-        c = _state_db()
-        c.execute("UPDATE pending_actions SET status=?, result=?, executed_at=? WHERE action_id=?",
-                  (status, json.dumps(result, ensure_ascii=False, default=str) if result is not None else "", time.time(), action_id))
-        c.commit()
-        c.close()
-
-
-def confirm(action_id: str, origin: str = "ui") -> dict:
-    with WRITE_LOCK:                                    # one execution at a time; also prevents double clicks racing
-        a = get_action(action_id)
-        if not a:
-            return {"ok": False, "error": "Unknown action ID."}
-        if a["status"] == "executed":
-            return {"ok": True, "already_executed": True, "result": a["result"]}
-        if a["status"] != "pending":
-            return {"ok": False, "error": f"This action is {a['status']} and can no longer be confirmed."}
-        if time.time() > a["expires_at"]:
-            _set_status(action_id, "expired")
-            audit(action_id, a["kind"], a["doctor_id"], origin, a["session_id"], "expired", {})
-            return {"ok": False, "error": "This confirmation expired (10 minutes). Please submit the change again."}
-        payload, before = json.loads(a["payload"] or "{}"), json.loads(a["before"]) if a["before"] else None
+def execute(a: dict, user: dict, extra_user_update: Any = None) -> dict:
+    """Executor for doctor actions (called by actions.confirm): re-validates and writes doctors in one hospital.db transaction,
+    then swaps doctors.csv atomically so the CSV always matches the database."""
+    payload, before = a["payload"], a["before"]
+    with WRITE_LOCK:
         con = write_connection()
         tmp_csv = None
         try:
@@ -476,12 +399,12 @@ def confirm(action_id: str, origin: str = "ui") -> dict:
                 if dup:
                     raise ValueError(f"A doctor with this name already exists in {payload['department']} ({dup[0]}).")
                 did = _next_doctor_id(con)
-                rec = {"doctor_id": did} | payload
+                rec = {"doctor_id": did} | {k: v for k, v in payload.items() if not k.startswith("_")}
                 cols = [r[1] for r in con.execute("PRAGMA table_info(doctors)")]
                 con.execute(f"INSERT INTO doctors ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", [rec.get(c, "") for c in cols])
                 result = {"operation": "added", "doctor_id": did, "doctor_name": rec["doctor_name"]}
             else:
-                did = a["doctor_id"]
+                did = a["target_id"] or a["doctor_id"]
                 row = con.execute("SELECT * FROM doctors WHERE doctor_id=?", (did,)).fetchone()
                 if not row:
                     raise ValueError(f"{did} no longer exists.")
@@ -502,48 +425,46 @@ def confirm(action_id: str, origin: str = "ui") -> dict:
                     result = {"operation": "deleted", "doctor_id": did, "doctor_name": before["doctor_name"]}
                 else:
                     raise ValueError(f"Unknown action kind {a['kind']}")
+            if extra_user_update:                       # e.g. doctor-registration approval links the login account
+                extra_user_update(result)
             tmp_csv = _export_csv(con)                 # write the CSV from the uncommitted transaction view
             con.commit()
             os.replace(tmp_csv, DOCTORS_CSV)           # atomic swap: doctors.csv always matches the DB
-        except Exception as e:  # noqa: BLE001
+        except Exception:
             con.rollback()
             if tmp_csv and os.path.exists(tmp_csv):
                 os.remove(tmp_csv)
-            audit(action_id, a["kind"], a["doctor_id"], origin, a["session_id"], "failed", {"error": str(e)})
-            return {"ok": False, "error": str(e)}
+            raise
         finally:
             con.close()
-        _set_status(action_id, "executed", result)
-        cache.invalidate()
-        audit(action_id, a["kind"], result["doctor_id"], origin, a["session_id"], "success",
-              {"payload": payload if a["kind"] in ("add", "update") else {}, "before": before, "preview": a["preview"].get("summary")})
-        return {"ok": True, "result": result}
+    _after_doctor_change(result, user)
+    result["target_id"] = result["doctor_id"]
+    return result
 
 
-def cancel(action_id: str, origin: str = "ui") -> dict:
-    a = get_action(action_id)
-    if not a:
-        return {"ok": False, "error": "Unknown action ID."}
-    if a["status"] != "pending":
-        return {"ok": False, "error": f"This action is already {a['status']}."}
-    _set_status(action_id, "cancelled")
-    audit(action_id, a["kind"], a["doctor_id"], origin, a["session_id"], "cancelled", {})
-    return {"ok": True, "status": "cancelled"}
+def _after_doctor_change(result: dict, user: dict) -> None:
+    """Keep login accounts consistent with doctor status; flag future appointments of deactivated doctors."""
+    did = result["doctor_id"]
+    if result["operation"] in ("deactivated", "deleted"):
+        with store.tx() as c:
+            c.execute("UPDATE users SET status='inactive' WHERE doctor_id=? AND role='doctor'", (did,))
+            n = c.execute("""UPDATE appointments SET review_flag=1, review_reason=?, updated_at=? WHERE doctor_id=? AND appt_date >= date('now','localtime')
+                             AND status IN ('Pending Confirmation','Confirmed')""",
+                          (f"Doctor {result['operation']} - reassign", store.now_str(), did)).rowcount
+            if n:
+                store.notify(store.users_with_role("admin", c) + store.users_with_role("receptionist", c), "review",
+                             f"{n} appointment(s) need reassignment", f"{result['doctor_name']} was {result['operation']}.", "#/appointments?flag=1", c=c)
 
 
-def list_pending(session_id: str | None = None) -> list[dict]:
-    with _state_lock:
-        c = _state_db()
-        rows = [dict(r) for r in c.execute("SELECT action_id, kind, doctor_id, preview, created_at, expires_at, session_id FROM pending_actions "
-                                           "WHERE status='pending' AND expires_at > ? ORDER BY created_at DESC", (time.time(),))]
-        c.close()
-    out = []
-    for r in rows:
-        if session_id and r["session_id"] != session_id:
-            continue
-        r["preview"] = json.loads(r["preview"] or "{}")
-        out.append(r)
-    return out
+def _wrap_execute(a: dict, user: dict) -> dict:
+    try:
+        return execute(a, user)
+    except sqlite3.Error as e:
+        raise ValueError(f"Database error: {e}") from e
+
+
+for _k in ("add", "update", "deactivate", "delete"):
+    actions.register("doctor", _k, ("doctors.manage",), _wrap_execute, f"Doctor {_k}")
 
 
 def form_options() -> dict:

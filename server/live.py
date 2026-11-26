@@ -23,8 +23,10 @@ from typing import Any
 from fastapi import WebSocket
 from google.genai import types
 
-from . import config, hospital, metrics
-from .prompts import SYSTEM_INSTRUCTION
+from datetime import date
+
+from . import config, hospital, metrics, reg_assist
+from .prompts import DOCTOR_ADDENDUM, REGISTRATION_INSTRUCTION, SYSTEM_INSTRUCTION
 
 log = logging.getLogger("aarogya.live")
 
@@ -65,10 +67,13 @@ def _cost_usd(um: types.UsageMetadata) -> tuple[float, dict[str, int]]:
 
 
 class LiveBridge:
-    def __init__(self, ws: WebSocket, session_id: str, opts: dict[str, Any]):
+    def __init__(self, ws: WebSocket, session_id: str, opts: dict[str, Any], user: dict | None = None, mode: str = "assistant"):
         self.ws = ws
         self.session_id = session_id
         self.opts = opts
+        self.user = user or {}
+        self.mode = mode                       # assistant | registration
+        self.reg = reg_assist.RegistrationDraft(self.user, session_id) if mode == "registration" else None
         self.inbox: asyncio.Queue[tuple[str, Any]] = asyncio.Queue(maxsize=400)
         self.current_user_text = ""
         self.drop_audio = False        # "Stop response": mute the rest of the current answer
@@ -126,15 +131,30 @@ class LiveBridge:
             speech_config=types.SpeechConfig(
                 voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=self.opts.get("voice") or config.VOICE_NAME))
             ),
-            system_instruction=SYSTEM_INSTRUCTION + (f"\nThe user is {self.opts['user']}." if self.opts.get("user") else "")
+            system_instruction=self._instruction()
             + (f"\nLanguage preference set in the app: always reply in {self.opts['language']}." if self.opts.get("language") not in (None, "", "Auto") else ""),
-            tools=[types.Tool(function_declarations=hospital.DECLARATIONS)],
+            tools=[types.Tool(function_declarations=self._declarations())],
             input_audio_transcription=types.AudioTranscriptionConfig(),
             output_audio_transcription=types.AudioTranscriptionConfig(),
             realtime_input_config=types.RealtimeInputConfig(automatic_activity_detection=vad),
             context_window_compression=types.ContextWindowCompressionConfig(sliding_window=types.SlidingWindow()),
             session_resumption=types.SessionResumptionConfig(handle=self.resume_handle),
         )
+
+    def _instruction(self) -> str:
+        if self.mode == "registration":
+            return REGISTRATION_INSTRUCTION.replace("{today}", date.today().strftime("%d %B %Y"))
+        base = SYSTEM_INSTRUCTION
+        if self.user.get("role") == "doctor":
+            base += "\n" + DOCTOR_ADDENDUM.format(name=self.user.get("full_name", ""), doctor_id=self.user.get("doctor_id", ""),
+                                                   today=date.today().strftime("%A %d %B %Y (%Y-%m-%d)"))
+        elif self.user:
+            base += (f"\nSIGNED-IN USER: {self.user.get('full_name') or self.user.get('username')} (Super Admin, full access). Portal appointments use the "
+                     f"real calendar date, today {date.today().isoformat()}; historical statistics use the dataset date.")
+        return base
+
+    def _declarations(self) -> list[dict]:
+        return reg_assist.DECLARATIONS if self.mode == "registration" else hospital.declarations_for(self.user)
 
     # ---- main loop ------------------------------------------------------------
     async def run(self) -> None:
@@ -150,7 +170,9 @@ class LiveBridge:
                     self.session, attempts = session, 0
                     await self.emit({"type": "status", "state": "live", "model": config.LIVE_MODEL, "resumed": not first})
                     if first:
-                        await session.send_realtime_input(text="(Session started at the hospital help desk. Greet the user in one short sentence.)")
+                        await session.send_realtime_input(text="(Registration session started at the reception desk. Greet the patient and ask if they have visited before.)"
+                                                          if self.mode == "registration" else
+                                                          "(Session started at the hospital help desk. Greet the user in one short sentence.)")
                         first = False
                     up = asyncio.create_task(self._uplink(session))
                     try:
@@ -275,8 +297,12 @@ class LiveBridge:
         args = dict(fc.args or {})
         await self.emit({"type": "tool_call", "id": fc.id, "name": fc.name, "args": args})
         t0 = time.perf_counter()
+        events: list[dict] = []
         try:
-            result = await asyncio.to_thread(hospital.run, fc.name, args, self.session_id)
+            if self.mode == "registration":
+                result = await asyncio.to_thread(reg_assist.run, fc.name, args, self.reg, events.append)
+            else:
+                result = await asyncio.to_thread(hospital.run, fc.name, args, self.session_id, self.user)
             if "error" not in result:
                 metrics.record(self.session_id, "answered", 1, {"tool": fc.name})
         except Exception as e:  # noqa: BLE001
@@ -288,6 +314,8 @@ class LiveBridge:
             self._t["tool_done"] = time.time()
         metrics.record(self.session_id, "tool_latency_ms", ms, {"tool": fc.name})
         await self.emit({"type": "tool_result", "id": fc.id, "name": fc.name, "ms": round(ms), "result": result})
+        for ev in events:
+            await self.emit(ev)
         if fc.id in self._cancelled:
             return
         try:

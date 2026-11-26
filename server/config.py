@@ -14,7 +14,7 @@ def _bool(name: str, default: bool) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
-DATA_DIR = ROOT / "data"
+DATA_DIR = Path(os.getenv("AAROGYA_DATA_DIR") or (ROOT / "data"))   # override only for isolated test sandboxes
 KNOWLEDGE_DIR = DATA_DIR / "knowledge"          # synthetic hospital dataset (CSV / JSON)
 METRICS_DB = Path(os.getenv("METRICS_DB", str(DATA_DIR / "metrics.db")))
 WEB_DIR = ROOT / "web"
@@ -34,8 +34,19 @@ VOICE_NAME = os.getenv("VOICE_NAME", "Kore")
 # How async tool results are voiced: WHEN_IDLE | INTERRUPT | SILENT, or empty to omit.
 TOOL_SCHEDULING = os.getenv("TOOL_SCHEDULING", "WHEN_IDLE").strip()
 
-# --- Doctor management protection: when set, write endpoints require header X-Admin-Token.
-ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()
+# --- Accounts & sessions ------------------------------------------------------------------
+# The initial Super Admin is created once (on first start) from these values. The defaults are the synthetic demo
+# environment's credentials (admin / 12345); set your own in .env for anything beyond a demo.
+INITIAL_ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin").strip()
+INITIAL_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "12345")
+ADMIN_FORCE_PASSWORD_CHANGE = _bool("ADMIN_FORCE_PASSWORD_CHANGE", False)
+# Initial password for doctor demo logins and doctor accounts created by the Super Admin (change forced at first login).
+DEFAULT_DOCTOR_PASSWORD = os.getenv("DEFAULT_DOCTOR_PASSWORD", "12345")
+SEED_DOCTOR_ACCOUNTS = _bool("SEED_DOCTOR_ACCOUNTS", True)       # demo logins doc0001@example.com ... for the dataset's doctors
+SESSION_HOURS = float(os.getenv("SESSION_HOURS", "12"))             # absolute session lifetime
+SESSION_IDLE_MINUTES = float(os.getenv("SESSION_IDLE_MINUTES", "120"))
+# There is no e-mail service in this project: doctor e-mails stay "pending verification" and password resets are
+# handled by the Super Admin. (No SMTP settings are read.)
 
 # --- Cost meter (USD per 1M tokens; verify against current Google pricing) ------
 PRICE_AUDIO_IN = float(os.getenv("PRICE_AUDIO_IN", "3.00"))

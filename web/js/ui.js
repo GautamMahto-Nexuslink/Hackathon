@@ -1,4 +1,5 @@
 // Shared UI helpers and components (no framework).
+import { api } from "./api.js";
 import { icon } from "./icons.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -102,26 +103,133 @@ export function tabs(names, active, onChange) {
   return el;
 }
 
-/** Confirmation card for a pending doctor action (shared by Doctors page and AI Assistant). */
-export function actionCard(a, { onConfirm, onCancel } = {}) {
-  const rows = (a.fields || a.doctor || []).map((f) => `<tr><td>${esc(f.label)}</td><td>${esc(f.value)}</td></tr>`).join("");
+// ---------------------------------------------------------------- session (set by main.js after /api/auth/me)
+export const session = { user: null };
+export const can = (perm) => !!session.user && (session.user.permissions || []).includes(perm);
+export const role = () => session.user?.role || "";
+
+/** Human summary of an executed action's result. */
+export function resultText(r = {}) {
+  const bits = [];
+  if (r.operation) bits.push(r.operation[0].toUpperCase() + r.operation.slice(1));
+  if (r.patient_name) bits.push(r.patient_name);
+  if (r.doctor_name && !r.patient_name) bits.push(r.doctor_name);
+  if (r.patient_id) bits.push(r.patient_id);
+  if (r.doctor_id && !r.patient_id) bits.push(r.doctor_id);
+  if (r.appointment_id) bits.push(`appointment ${r.appointment_id}`);
+  if (r.username) bits.push(r.username);
+  if (r.follow_up_appointment_id) bits.push(`follow-up ${r.follow_up_appointment_id}`);
+  if (r.flagged_appointments) bits.push(`${r.flagged_appointments} appointment(s) flagged for reassignment`);
+  return bits.join(" · ");
+}
+
+function confirmLabel(a) {
+  const t = (a.title || "").toLowerCase();
+  if (t.includes("registration")) return "Confirm Registration";
+  if (t.includes("delet")) return "Confirm deletion";
+  if (t.includes("deactiv")) return "Confirm deactivation";
+  if (t.includes("appointment")) return "Confirm Appointment";
+  return "Confirm";
+}
+
+/** Confirmation card for ANY pending action (doctor, patient, appointment, clinical, availability, user, settings). */
+export function actionCard(a, { onConfirm, onCancel, onDone, onEdit } = {}) {
+  const rows = (list) => (list || []).map((f) => `<tr><td>${esc(f.label)}</td><td>${esc(f.value)}</td></tr>`).join("");
   const changes = (a.changes || []).map((c) => `<tr><td>${esc(c.label)}</td><td><span class="old">${esc(c.old || "—")}</span> → <span class="new">${esc(c.new)}</span></td></tr>`).join("");
   const deps = a.dependencies ? Object.entries(a.dependencies.references || {}).map(([k, v]) => `<li>${esc(k)}: ${num(v)}</li>`).join("") : "";
+  const ttl = Math.max(1, Math.round((a.expires_in_seconds || 600) / 60));
   const card = h(`<div class="confirm-card" data-action="${esc(a.action_id)}">
     <div class="t">${esc(a.title || "Confirm action")}</div><div class="small">${esc(a.summary || "")}</div>
+    ${a.operation ? `<div class="tiny muted">Operation: ${esc(a.operation)}</div>` : ""}
     ${changes ? `<table><tbody>${changes}</tbody></table>` : ""}
-    ${!changes && rows ? `<table><tbody>${rows}</tbody></table>` : ""}
+    ${!changes && (a.fields || a.doctor) ? `<table><tbody>${rows(a.fields || a.doctor)}</tbody></table>` : ""}
+    ${a.reported?.length ? `<h4>Patient-reported medical information <span class="reported-tag">not clinically verified</span></h4><table><tbody>${rows(a.reported)}</tbody></table>` : ""}
+    ${a.appointment?.length ? `<h4>Appointment</h4><table><tbody>${rows(a.appointment)}</tbody></table>` : ""}
     ${a.impact ? `<div class="small"><b>Impact</b><ul>${a.impact.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${a.warnings?.length ? `<div class="small"><b>Warnings</b><ul class="warn-list">${a.warnings.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${a.affected?.length ? `<details class="raw"><summary>Affected appointments (${a.affected.length})</summary><ul>${a.affected.map((x) => `<li>${esc(x.appointment_id)} · ${esc(x.patient_name)} · ${esc(x.appt_date)} ${esc(x.appt_time)}</li>`).join("")}</ul></details>` : ""}
     ${deps ? `<details class="raw"><summary>Historical references (${num(a.dependencies.total_references)})</summary><ul>${deps}</ul></details>` : ""}
     ${a.note ? `<div class="small muted">${esc(a.note)}</div>` : ""}
-    <div class="row"><button class="btn primary sm" data-c>${icon("check", 14)} ${esc(/delet/i.test(a.title || "") ? "Confirm deletion" : /deactiv/i.test(a.title || "") ? "Confirm deactivation" : /update/i.test(a.title || "") ? "Confirm update" : "Confirm addition")}</button>
-      <button class="btn sm" data-n>Cancel</button><span class="small muted grow right" data-s>Expires in 10 min · ${esc(a.action_id)}</span></div></div>`);
-  const status = (cls, text) => { card.className = "confirm-card " + cls; $$(".row button", card).forEach((b) => b.remove()); $("[data-s]", card).textContent = text; };
+    <div class="row"><button class="btn primary sm" data-c>${icon("check", 14)} ${esc(confirmLabel(a))}</button>
+      ${onEdit ? `<button class="btn sm" data-e>${icon("edit", 13)} Edit information</button>` : ""}
+      <button class="btn sm" data-n>Cancel</button><span class="small muted grow right" data-s>Nothing is saved until you confirm · expires in ${ttl} min · ${esc(a.action_id)}</span></div>
+    <div data-r></div></div>`);
+  const status = (cls, text) => {
+    card.className = "confirm-card " + cls;
+    $$(".row button", card).forEach((b) => { b.style.display = "none"; b.disabled = true; });
+    $("[data-s]", card).textContent = text;
+  };
   $("[data-c]", card).onclick = async (e) => {
     e.target.disabled = true;
-    try { const r = await onConfirm(a.action_id); r.ok ? status("done", `Done: ${r.result.operation} ${r.result.doctor_name} (${r.result.doctor_id})`) : (status("failed", r.error), toast(r.error, "bad")); }
-    catch (err) { e.target.disabled = false; toast(err.message, "bad"); }
+    try {
+      const r = onConfirm ? await onConfirm(a.action_id) : await api.post(`/api/actions/${a.action_id}/confirm`);
+      if (r.ok) {
+        status("done", `Saved: ${resultText(r.result)}`);
+        if (r.result?.temporary_password) {
+          $("[data-r]", card).innerHTML = `<div class="banner warn" style="margin:10px 0 0"><span>${icon("key", 16)}</span><div class="grow">Temporary password (shown once - give it to the user in person): <b class="mono" style="font-size:14px">${esc(r.result.temporary_password)}</b>. They must change it at first sign-in.</div></div>`;
+        }
+        toast(`Saved: ${resultText(r.result)}`, "ok");
+        window.dispatchEvent(new Event("as:data-changed"));
+        if (onDone) onDone(r.result);
+      } else { status("failed", r.error || "Failed"); toast(r.error || "Failed", "bad"); }
+    } catch (err) { e.target.disabled = false; toast(err.message, "bad"); }
   };
-  $("[data-n]", card).onclick = async () => { try { await onCancel(a.action_id); status("cancelled", "Cancelled - nothing was changed."); } catch (err) { toast(err.message, "bad"); } };
+  $("[data-n]", card).onclick = async () => {
+    try { if (onCancel) await onCancel(a.action_id); else await api.post(`/api/actions/${a.action_id}/cancel`); status("cancelled", "Cancelled - nothing was changed."); }
+    catch (err) { toast(err.message, "bad"); }
+  };
+  if (onEdit) {
+    $("[data-e]", card).onclick = async () => {
+      try { await api.post(`/api/actions/${a.action_id}/cancel`); } catch {}
+      status("cancelled", "Returned for editing - nothing was saved.");
+      onEdit();
+    };
+  }
   return card;
 }
+
+/** Format validation errors returned by a proposal. */
+export function errorList(res) {
+  const errs = Object.entries(res.errors || {}).map(([k, v]) => (k === "_" ? v : `${k.replace(/_/g, " ")}: ${v}`));
+  (res.missing_fields || []).forEach((m) => errs.push(`${m.label} is required`));
+  if (res.error) errs.push(res.error);
+  return errs;
+}
+
+export function showEmergency(e) {
+  openModal({ title: "Emergency - do not book an OPD slot", body: `<div class="rec-card emergency"><div class="t">${icon("alert", 16)} Possible emergency</div>
+    <p class="small">${esc(e.message)}</p><b class="small">Emergency process</b><ul class="steps-list">${(e.protocol || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="small" style="margin-top:8px">Emergency Department: <b>${esc(e.contacts?.emergency_department || "")}</b> · Ambulance: <b>${esc(e.contacts?.ambulance || "")}</b></div></div>` });
+}
+
+/** Run a proposal request; on success show its confirmation card in a modal. Returns the proposal response. */
+export async function proposeFlow(promise, { onDone, title = "Review and confirm", onEdit } = {}) {
+  let res;
+  try { res = await promise; } catch (e) { toast(e.message, "bad"); return { ok: false, error: e.message }; }
+  if (!res.ok) {
+    if (res.emergency) showEmergency(res.emergency);
+    else toast(errorList(res).slice(0, 3).join(" · ") || "Please check the details", "bad");
+    return res;
+  }
+  const m = openModal({ title, body: "" });
+  m.body.append(actionCard(res, { onDone, onEdit: onEdit ? () => { m.close(); onEdit(); } : null }));
+  return res;
+}
+
+/** Show field errors next to inputs named like the error keys inside a form element. */
+export function markErrors(form, res) {
+  $$(".err-msg", form).forEach((e) => e.remove());
+  $$(".input.err", form).forEach((e) => e.classList.remove("err"));
+  Object.entries(res.errors || {}).forEach(([k, v]) => {
+    const el = form.querySelector(`[name="${k}"]`);
+    if (el) { el.classList.add("err"); el.insertAdjacentHTML("afterend", `<div class="err-msg">${esc(v)}</div>`); }
+  });
+  (res.missing_fields || []).forEach((m) => {
+    const el = form.querySelector(`[name="${m.field}"]`);
+    if (el) { el.classList.add("err"); el.insertAdjacentHTML("afterend", `<div class="err-msg">Required</div>`); }
+  });
+}
+
+export const formData = (form) => Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
+export const todayISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+export const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };

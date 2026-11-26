@@ -8,10 +8,11 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from . import analytics, cache, config, doctor_admin as da
+from . import access, actions, analytics, auth, cache, clinical, doctor_admin as da, store
+from .auth import require
 from .hospital import REFERENCE_DATE, _conditions, norm_pid, policies, q, q1, status as db_status
 
 router = APIRouter(prefix="/api")
@@ -24,11 +25,13 @@ def _ready():
 
 
 def _guard_mutation(request: Request):
-    """Basic protection for write endpoints: same-origin header (blocks cross-site form posts) + optional admin token."""
+    """CSRF defence for write endpoints (in addition to the SameSite=Strict session cookie): require the app's custom header,
+    which a cross-site HTML form cannot send."""
     if request.headers.get("x-requested-with") != "aarogya-dashboard":
         raise HTTPException(403, "Missing X-Requested-With header.")
-    if config.ADMIN_TOKEN and request.headers.get("x-admin-token") != config.ADMIN_TOKEN:
-        raise HTTPException(401, "Admin token required for doctor management.")
+
+
+VIEW_PATIENTS = require("patients.view_all", "patients.view_authorized", "patients.view_basic", any_of=True)
 
 
 def _page(page: int, size: int) -> tuple[int, int, int]:
@@ -39,61 +42,81 @@ def _page(page: int, size: int) -> tuple[int, int, int]:
 
 # ---------------------------------------------------------------- meta / search / notifications
 @router.get("/meta")
-def meta():
+def meta(user: dict = Depends(require())):
     _ready()
     pol = policies()["general_information"]
     return cache.cached("meta", lambda: {
         "hospital": pol["hospital_name"], "reference_date": REFERENCE_DATE, "departments": da.departments(),
         "cities": [r["city"] for r in q("SELECT city, COUNT(*) n FROM patient_index GROUP BY city ORDER BY n DESC")],
         "states": [r["state"] for r in q("SELECT DISTINCT state FROM patient_index ORDER BY 1")],
-        "blood_groups": [r["blood_group"] for r in q("SELECT DISTINCT blood_group FROM patient_index ORDER BY 1")],
+        "blood_groups": [r["blood_group"] for r in q("SELECT DISTINCT blood_group FROM patient_index WHERE blood_group != '' ORDER BY 1")],
         "statuses": ["Active", "Inactive", "Deceased"], "genders": ["Male", "Female", "Other"],
+        "blood_groups_valid": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
         "doctors": q("SELECT doctor_id, doctor_name, department, doctor_status FROM doctors ORDER BY doctor_name"),
         "range": analytics.data_range(), "synthetic": True,
     })
 
 
 @router.get("/search")
-def global_search(q_: str = Query("", alias="q")):
+def global_search(q_: str = Query("", alias="q"), user: dict = Depends(require())):
     _ready()
     s = q_.strip()
     if len(s) < 2:
         return {"patients": [], "doctors": []}
     like = f"%{s}%"
     pid = norm_pid(s) if re.search(r"\d", s) and re.match(r"(?i)^(pat)?\s*\d", s) else None
-    pts = q("""SELECT user_id, first_name || ' ' || last_name name, age, gender, city, patient_status FROM patient_index
-               WHERE user_id = ? OR (first_name || ' ' || last_name) LIKE ? OR replace(phone_number,' ','') LIKE ? ORDER BY user_id LIMIT 8""",
-            (pid or "", like, f"%{s.replace(' ', '')}%"))
+    scope, sargs = "", []
+    if not auth.has(user, "patients.view_all"):
+        if user["role"] == "doctor":
+            scope, sargs = access.doctor_clause(user.get("doctor_id") or "-")
+            scope = " AND " + scope
+        elif not auth.has(user, "patients.view_basic"):
+            scope = " AND 0"
+    pts = q(f"""SELECT user_id, first_name || ' ' || last_name name, age, gender, city, patient_status FROM patient_index
+               WHERE (user_id = ? OR (first_name || ' ' || last_name) LIKE ? OR replace(phone_number,' ','') LIKE ?){scope} ORDER BY user_id LIMIT 8""",
+            (pid or "", like, f"%{s.replace(' ', '')}%", *sargs))
     docs = q("SELECT doctor_id, doctor_name, department, doctor_status FROM doctors WHERE doctor_id LIKE ? OR doctor_name LIKE ? OR specialization LIKE ? LIMIT 6",
              (like, like, like))
     return {"patients": pts, "doctors": docs}
 
 
 @router.get("/notifications")
-def notifications():
+def notifications(user: dict = Depends(require())):
     _ready()
     items = []
-    for a in da.list_pending():
-        items.append({"type": "pending", "title": a["preview"].get("summary", a["kind"]), "detail": f"Awaiting confirmation ({a['action_id']})", "action_id": a["action_id"]})
-    ongoing = q("SELECT COUNT(*) n FROM admissions WHERE admission_status='Admitted (ongoing)'")[0]["n"]
-    if ongoing:
-        items.append({"type": "info", "title": f"{ongoing} patients currently admitted", "detail": "As of " + REFERENCE_DATE, "link": "#/operations"})
-    up = q1("SELECT COUNT(*) FROM operation_schedule WHERE schedule_status='Scheduled' AND operation_date BETWEEN ? AND ?",
-            (REFERENCE_DATE, (date.fromisoformat(REFERENCE_DATE) + timedelta(days=7)).isoformat()))
-    if up:
-        items.append({"type": "info", "title": f"{up} operations scheduled in the next 7 days", "detail": "Operation theatre schedule", "link": "#/operations"})
-    leave = q("SELECT doctor_name FROM doctors WHERE doctor_status='On Leave'")
-    if leave:
-        items.append({"type": "warn", "title": f"{len(leave)} doctors on leave", "detail": ", ".join(d["doctor_name"] for d in leave), "link": "#/doctors"})
-    pend = q1("SELECT COUNT(*) FROM insurance_claims WHERE claim_status='Pending'")
-    if pend:
-        items.append({"type": "info", "title": f"{pend} insurance claims pending", "detail": "Awaiting insurer settlement", "link": "#/operations"})
-    return {"items": items}
+    for a in actions.list_pending(user):
+        items.append({"type": "pending", "title": a["preview"].get("summary", a["kind"]), "detail": f"Awaiting your confirmation ({a['action_id']})",
+                      "action_id": a["action_id"]})
+    for n in store.rows("SELECT * FROM notifications WHERE user_id=? AND read_at IS NULL ORDER BY id DESC LIMIT 30", (user["user_id"],)):
+        items.append({"type": "warn" if n["kind"] in ("review", "reset", "approval") else "info", "title": n["title"], "detail": n["detail"],
+                      "link": n["link"], "id": n["id"], "ts": n["created_at"], "personal": True})
+    if user["role"] == "admin":
+        ongoing = q("SELECT COUNT(*) n FROM admissions WHERE admission_status='Admitted (ongoing)'")[0]["n"]
+        if ongoing:
+            items.append({"type": "info", "title": f"{ongoing} patients currently admitted", "detail": "As of " + REFERENCE_DATE, "link": "#/operations"})
+        leave = q("SELECT doctor_name FROM doctors WHERE doctor_status='On Leave'")
+        if leave:
+            items.append({"type": "warn", "title": f"{len(leave)} doctors on leave", "detail": ", ".join(d["doctor_name"] for d in leave), "link": "#/doctors"})
+        pend = store.scalar("SELECT COUNT(*) FROM users WHERE status='pending_approval'")
+        if pend:
+            items.append({"type": "warn", "title": f"{pend} doctor registration(s) awaiting approval", "detail": "Users & roles", "link": "#/users"})
+    return {"items": items, "unread": sum(1 for i in items if i.get("personal")) + sum(1 for i in items if i["type"] == "pending")}
+
+
+@router.post("/notifications/read")
+def notifications_read(request: Request, body: dict = Body(default={}), user: dict = Depends(require())):
+    _guard_mutation(request)
+    ids = [int(i) for i in (body.get("ids") or []) if str(i).isdigit()]
+    if ids:
+        store.execute(f"UPDATE notifications SET read_at=? WHERE user_id=? AND id IN ({','.join('?' * len(ids))})", [store.now_str(), user["user_id"], *ids])
+    else:
+        store.execute("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL", (store.now_str(), user["user_id"]))
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- dashboard
 @router.get("/dashboard/overview")
-def dashboard(grain: str = "month"):
+def dashboard(grain: str = "month", user: dict = Depends(require("dashboard.hospital"))):
     _ready()
     grain = grain if grain in ("day", "month", "year") else "month"
 
@@ -148,8 +171,9 @@ def dashboard(grain: str = "month"):
                                    JOIN patient_index p USING(user_id) ORDER BY a.admission_date DESC LIMIT 6"""),
                 "surgeries": q("""SELECT s.user_id, p.first_name || ' ' || p.last_name name, s.surgery_date d, s.surgery_name, s.recovery_status FROM surgeries s
                                   JOIN patient_index p USING(user_id) ORDER BY s.surgery_date DESC LIMIT 6"""),
-                "doctor_changes": [{"ts": a["ts"], "operation": a["operation"], "doctor_id": a["doctor_id"], "result": a["result"],
-                                    "summary": (a["details"] or {}).get("preview")} for a in da.audit_entries(8)],
+                "doctor_changes": [{"ts": a["ts"], "operation": a["operation"], "doctor_id": a["target_id"] or a["doctor_id"], "result": a["result"],
+                                    "summary": (a["details"] or {}).get("summary") or (a["details"] or {}).get("preview"), "user": a.get("username")}
+                                   for a in store.audit_entries(8, domain="doctor") if a["result"] in ("success", "failed")],
             },
         }
     return cache.cached(cache.key("dashboard", grain), run)
@@ -207,23 +231,38 @@ def _patient_where(p: dict) -> tuple[str, list]:
 SORTS = {"id": "p.user_id", "name": "p.first_name, p.last_name", "age": "CAST(p.age AS INTEGER)", "registration": "p.registration_date", "city": "p.city"}
 
 
+def _scoped_where(user: dict, params: dict) -> tuple[str, list]:
+    """Role scope: doctors only their authorised patients; receptionists cannot filter by clinical attributes."""
+    if not auth.has(user, "patients.view_all") and user["role"] != "doctor":
+        params = {k: v for k, v in params.items() if k not in ("doctor", "department", "diagnosis")}
+    W, a = _patient_where(params)
+    if not auth.has(user, "patients.view_all") and user["role"] == "doctor":
+        sc, sa = access.doctor_clause(user.get("doctor_id") or "-", "p")
+        W = (W + " AND " if W else "WHERE ") + sc
+        a = a + sa
+    return W, a
+
+
 @router.get("/patients")
-def patients(request: Request, page: int = 1, page_size: int = 25, sort: str = "id", order: str = "asc"):
+def patients(request: Request, page: int = 1, page_size: int = 25, sort: str = "id", order: str = "asc", user: dict = Depends(VIEW_PATIENTS)):
     _ready()
     params = dict(request.query_params)
     page, size, off = _page(page, page_size)
-    W, a = _patient_where(params)
+    W, a = _scoped_where(user, params)
     total = q1(f"SELECT COUNT(*) FROM patient_index p {W}", tuple(a))
     col = SORTS.get(sort, "p.user_id")
     rows = q(f"""SELECT p.user_id, p.first_name || ' ' || p.last_name name, p.age, p.gender, p.blood_group, p.phone_number, p.city, p.state,
                  p.registration_date, p.patient_status, p.primary_doctor_id, d.doctor_name primary_doctor
                  FROM patient_index p LEFT JOIN doctors d ON d.doctor_id = p.primary_doctor_id {W}
                  ORDER BY {col} {'DESC' if order == 'desc' else 'ASC'}, p.user_id LIMIT ? OFFSET ?""", tuple(a) + (size, off))
-    return {"total": total, "page": page, "page_size": size, "rows": rows}
+    if not auth.has(user, "patients.view_all") and user["role"] != "doctor":
+        rows = [{k: r[k] for k in ("user_id", "name", "age", "gender", "phone_number", "city", "state", "registration_date", "patient_status")} for r in rows]
+    return {"total": total, "page": page, "page_size": size, "rows": rows,
+            "scope": "all" if auth.has(user, "patients.view_all") else ("authorised" if user["role"] == "doctor" else "basic")}
 
 
 @router.get("/patients/export")
-def patients_export(request: Request):
+def patients_export(request: Request, user: dict = Depends(require("patients.export"))):
     _ready()
     W, a = _patient_where(dict(request.query_params))
     rows = q(f"""SELECT p.user_id, p.first_name || ' ' || p.last_name name, p.age, p.gender, p.blood_group, p.city, p.state, p.registration_date,
@@ -244,9 +283,20 @@ def _pid_or_404(pid: str) -> str:
 
 
 @router.get("/patients/{pid}")
-def patient_profile(pid: str):
+def patient_profile(pid: str, user: dict = Depends(VIEW_PATIENTS)):
     _ready()
     p = _pid_or_404(pid)
+    if not access.can_view_clinical(user, p):
+        if not auth.has(user, "patients.view_basic"):
+            access.require_clinical(user, p)
+        from . import registration
+        ctx = registration.booking_context(p)
+        b = q("SELECT user_id, first_name, last_name, age, date_of_birth, gender, phone_number, email, city, state, postal_code, preferred_language, "
+              "emergency_contact, registration_date, patient_status FROM patient_index WHERE user_id=?", (p,))[0]
+        store.audit("patient.view_basic", "viewed", {}, user=user, domain="patient", target_id=p)
+        return {"restricted": True, "patient": b, "appointments": ctx["appointments"],
+                "note": "Basic identity, contact and appointment details only. Medical records are restricted to the treating doctor and the Super Admin."}
+    store.audit("patient.view_clinical", "viewed", {}, user=user, domain="patient", target_id=p)
     row = q("""SELECT p.*, d.doctor_name primary_doctor_name, d.department primary_doctor_department FROM patient_index p
                LEFT JOIN doctors d ON d.doctor_id = p.primary_doctor_id WHERE p.user_id=?""", (p,))[0]
     conds = _conditions(p)
@@ -273,13 +323,16 @@ def patient_profile(pid: str):
                + (f"Deceased on {death[0]['date_of_death']} ({death[0]['primary_cause']})." if death else f"Status: {row['patient_status']}."))
     return {"patient": row, "stats": stats, "conditions": conds, "active_conditions": [c["diagnosis"] for c in active], "current_medications": meds,
             "allergies": allergies, "death": death[0] if death else None, "trend_parameters": params, "summary": summary,
+            "portal_consultations": clinical.consultations_for(p), "intake": clinical.intake_for(p),
+            "appointments": store.rows("SELECT * FROM appointments WHERE patient_id=? ORDER BY appt_date DESC, appt_time DESC LIMIT 20", (p,)),
             "note": "Synthetic record - not real patient data and not clinical advice."}
 
 
 @router.get("/patients/{pid}/timeline")
-def patient_timeline(pid: str, year: str = "", department: str = "", visit_type: str = ""):
+def patient_timeline(pid: str, year: str = "", department: str = "", visit_type: str = "", user: dict = Depends(VIEW_PATIENTS)):
     _ready()
     p = _pid_or_404(pid)
+    access.require_clinical(user, p)
     w, a = ["user_id=?"], [p]
     if year:
         w.append("substr(visit_date,1,4)=?")
@@ -343,9 +396,11 @@ PATIENT_SECTIONS = {
 
 
 @router.get("/patients/{pid}/records/{section}")
-def patient_records(pid: str, section: str, page: int = 1, page_size: int = 25, search: str = "", flag: str = "", year: str = ""):
+def patient_records(pid: str, section: str, page: int = 1, page_size: int = 25, search: str = "", flag: str = "", year: str = "",
+                    user: dict = Depends(VIEW_PATIENTS)):
     _ready()
     p = _pid_or_404(pid)
+    access.require_clinical(user, p)
     if section == "diagnoses":
         return {"rows": _conditions(p), "total": None}
     if section not in PATIENT_SECTIONS:
@@ -386,9 +441,10 @@ def patient_records(pid: str, section: str, page: int = 1, page_size: int = 25, 
 
 
 @router.get("/patients/{pid}/trend")
-def patient_trend(pid: str, parameter: str):
+def patient_trend(pid: str, parameter: str, user: dict = Depends(VIEW_PATIENTS)):
     _ready()
     p = _pid_or_404(pid)
+    access.require_clinical(user, p)
     if parameter == "Blood pressure":
         rows = q("SELECT substr(recorded_at,1,10) d, systolic_bp s, diastolic_bp di FROM vital_signs WHERE user_id=? AND systolic_bp != '' ORDER BY recorded_at", (p,))
         return {"parameter": "Blood pressure", "unit": "mmHg", "reference_range": "Normal below 120/80 (synthetic reference)",
@@ -407,7 +463,7 @@ def patient_trend(pid: str, parameter: str):
 # ---------------------------------------------------------------- doctors
 @router.get("/doctors")
 def doctors(search: str = "", department: str = "", specialization: str = "", status: str = "", day: str = "", min_exp: str = "", max_exp: str = "",
-            surgeons: str = "", page: int = 1, page_size: int = 25, sort: str = "doctor_id", order: str = "asc"):
+            surgeons: str = "", page: int = 1, page_size: int = 25, sort: str = "doctor_id", order: str = "asc", user: dict = Depends(require("doctors.view"))):
     _ready()
     w, a = [], []
     if search:
@@ -440,13 +496,13 @@ def doctors(search: str = "", department: str = "", specialization: str = "", st
 
 
 @router.get("/doctors/options")
-def doctor_options():
+def doctor_options(user: dict = Depends(require("doctors.view"))):
     _ready()
     return da.form_options()
 
 
 @router.get("/doctors/{doctor_id}")
-def doctor_detail(doctor_id: str):
+def doctor_detail(doctor_id: str, user: dict = Depends(require("doctors.manage"))):
     _ready()
     d = da.get_doctor(doctor_id)
     if not d:
@@ -468,92 +524,102 @@ def doctor_detail(doctor_id: str):
                 "upcoming_operations": q("""SELECT operation_date, operation_start_time, operation_end_time, operation_type, operation_theatre_id, schedule_status
                                             FROM operation_schedule WHERE doctor_id=? AND record_type='Future' ORDER BY operation_date LIMIT 10""", (did,)),
                 "dependencies": da.dependencies(did)}
-    return {"doctor": d, **cache.cached(cache.key("doctor_detail", d["doctor_id"]), run),
+    acct = store.row("SELECT user_id, username, status, email_verified, last_login_at FROM users WHERE doctor_id=?", (d["doctor_id"],))
+    return {"doctor": d, **cache.cached(cache.key("doctor_detail", d["doctor_id"]), run), "account": acct,
             "note": "Workload figures are counts, not quality or performance indicators."}
 
 
 @router.post("/doctors")
-def propose_add(request: Request, body: dict = Body(...)):
+def propose_add(request: Request, body: dict = Body(...), user: dict = Depends(require("doctors.manage"))):
     _ready()
     _guard_mutation(request)
-    return da.propose_add(body, origin="ui")
+    return da.propose_add(body, origin="ui", user=user)
 
 
 @router.put("/doctors/{doctor_id}")
-def propose_update(doctor_id: str, request: Request, body: dict = Body(...)):
+def propose_update(doctor_id: str, request: Request, body: dict = Body(...), user: dict = Depends(require("doctors.manage"))):
     _ready()
     _guard_mutation(request)
-    return da.propose_update(doctor_id, body, origin="ui")
+    return da.propose_update(doctor_id, body, origin="ui", user=user)
 
 
 @router.delete("/doctors/{doctor_id}")
-def propose_remove(doctor_id: str, request: Request, mode: str = "auto"):
+def propose_remove(doctor_id: str, request: Request, mode: str = "auto", user: dict = Depends(require("doctors.manage"))):
     _ready()
     _guard_mutation(request)
-    return da.propose_remove(doctor_id, mode=mode if mode in ("auto", "deactivate", "delete") else "auto", origin="ui")
+    return da.propose_remove(doctor_id, mode=mode if mode in ("auto", "deactivate", "delete") else "auto", origin="ui", user=user)
 
 
 @router.post("/actions/{action_id}/confirm")
-async def confirm_action(action_id: str, request: Request):
+async def confirm_action(action_id: str, request: Request, user: dict = Depends(require())):
+    """The only way any pending change is executed: an explicit click by the signed-in user who prepared it (or a Super Admin)."""
     _ready()
     _guard_mutation(request)
-    res = da.confirm(action_id, origin="ui-click")
-    a = da.get_action(action_id)
+    import asyncio
+    res = await asyncio.to_thread(actions.confirm, action_id, user, "ui-click")
+    a = actions.get(action_id)
     bridge = SESSIONS.get(a["session_id"]) if a else None
     if bridge and res.get("ok") and not res.get("already_executed"):
         bridge.push("text", f"(System: the user clicked CONFIRM on screen for {action_id}. It was executed: "
                             f"{json.dumps(res['result'], ensure_ascii=False)}. Tell the user in one short sentence in their language.)")
     elif bridge and not res.get("ok"):
         bridge.push("text", f"(System: the user clicked CONFIRM for {action_id} but it failed: {res.get('error')}. Explain briefly.)")
+    if res.get("forbidden"):
+        raise HTTPException(403, res["error"])
     return res
 
 
 @router.post("/actions/{action_id}/cancel")
-async def cancel_action(action_id: str, request: Request):
+async def cancel_action(action_id: str, request: Request, user: dict = Depends(require())):
     _ready()
     _guard_mutation(request)
-    res = da.cancel(action_id, origin="ui-click")
-    a = da.get_action(action_id)
+    res = actions.cancel(action_id, user, origin="ui-click")
+    a = actions.get(action_id)
     bridge = SESSIONS.get(a["session_id"]) if a else None
     if bridge and res.get("ok"):
         bridge.push("text", f"(System: the user clicked CANCEL for {action_id}; nothing was changed. Acknowledge briefly.)")
+    if res.get("forbidden"):
+        raise HTTPException(403, res["error"])
     return res
 
 
 @router.get("/actions/pending")
-def pending_actions(session_id: str = ""):
-    return {"items": da.list_pending(session_id or None)}
+def pending_actions(session_id: str = "", user: dict = Depends(require())):
+    return {"items": actions.list_pending(user, session_id or None)}
 
 
 @router.get("/actions/{action_id}")
-def action_detail(action_id: str):
-    a = da.get_action(action_id)
-    if not a:
+def action_detail(action_id: str, user: dict = Depends(require())):
+    a = actions.get(action_id)
+    if not a or (a.get("user_id") != user["user_id"] and user["role"] != "admin"):
         raise HTTPException(404, "Unknown action")
-    return {k: a[k] for k in ("action_id", "kind", "doctor_id", "preview", "status", "result", "expires_at", "created_at")}
+    return actions.public(a)
 
 
 @router.get("/audit")
-def audit(limit: int = 100):
-    return {"items": da.audit_entries(min(limit, 500))}
+def audit(limit: int = 100, domain: str = "", mine: str = "", user_id: str = "",
+          user: dict = Depends(require("audit.view_all", "audit.view_own", any_of=True))):
+    own = not auth.has(user, "audit.view_all") or mine == "1"
+    who = user["user_id"] if own else (user_id.strip() or None)
+    return {"items": store.audit_entries(min(limit, 500), user_id=who, domain=domain or None), "scope": "own" if own else "all"}
 
 
 # ---------------------------------------------------------------- analytics
 @router.get("/analytics/range")
-def analytics_range():
+def analytics_range(user: dict = Depends(require("analytics.view"))):
     _ready()
     return analytics.data_range()
 
 
 @router.get("/analytics/drill")
-def analytics_drill(kind: str, key: str, request: Request):
+def analytics_drill(kind: str, key: str, request: Request, user: dict = Depends(require("analytics.view"))):
     _ready()
     f = {k: v for k, v in request.query_params.items() if k not in ("kind", "key")}
     return analytics.drill(kind, key, f)
 
 
 @router.get("/analytics/{name}")
-def analytics_section(name: str, request: Request):
+def analytics_section(name: str, request: Request, user: dict = Depends(require("analytics.view"))):
     _ready()
     try:
         return analytics.section(name, dict(request.query_params))
@@ -563,7 +629,7 @@ def analytics_section(name: str, request: Request):
 
 # ---------------------------------------------------------------- operations
 @router.get("/operations")
-def operations():
+def operations(user: dict = Depends(require("operations.view"))):
     _ready()
 
     def run():

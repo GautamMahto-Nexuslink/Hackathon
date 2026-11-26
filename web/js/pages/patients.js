@@ -2,7 +2,8 @@ import { api, getMeta, qs } from "../api.js";
 import { lineChart } from "../charts.js";
 import { icon } from "../icons.js";
 import { navigate } from "../main.js";
-import { $, $$, debounce, emptyState, errorState, esc, flagPill, fmtDate, h, initials, inr, loading, num, pager, pill, table, tabs } from "../ui.js";
+import { $, $$, can, debounce, emptyState, errorState, esc, flagPill, fmtDate, formData, h, initials, inr, loading, markErrors, num, openModal, pager, pill, proposeFlow, role, table, tabs } from "../ui.js";
+import { consultCard } from "./consult.js";
 
 const st = { search: "", gender: "", min_age: "", max_age: "", blood_group: "", status: "", city: "", state: "", reg_from: "", reg_to: "", doctor: "", department: "", diagnosis: "",
   page: 1, page_size: 25, sort: "id", order: "asc" };
@@ -13,8 +14,11 @@ export function setPatientFilters(f) { FILTER_KEYS.forEach((k) => (st[k] = ""));
 export async function render(root, args) {
   if (args[0]) return renderProfile(root, args[0]);
   const meta = await getMeta();
-  root.innerHTML = `<div class="page-head"><div><h1>Patients</h1><div class="sub">Search and filter all registered patients. Paging and filtering run on the server.</div></div>
-    <a class="btn" id="pExport">${icon("download", 15)} Export CSV</a></div>
+  const R = role(), clinical = R !== "receptionist";
+  root.innerHTML = `<div class="page-head"><div><h1>${R === "doctor" ? "My patients" : R === "receptionist" ? "Patient search" : "Patients"}</h1><div class="sub">${R === "doctor"
+    ? "Patients you are authorised to see: your primary-doctor patients, patients you have treated, and patients with an appointment with you."
+    : R === "receptionist" ? "Find registered patients. You see identity, contact and appointment details; medical records stay with the treating doctor." : "Search and filter all registered patients. Paging and filtering run on the server."}</div></div>
+    <div style="display:flex;gap:8px">${can("patients.create") ? `<a class="btn primary" href="#/register">${icon("user-plus", 15)} Register patient</a>` : ""}${can("patients.export") ? `<a class="btn" id="pExport">${icon("download", 15)} Export CSV</a>` : ""}</div></div>
     <div class="card"><div class="filters">
       <label class="field" style="flex:1;min-width:260px">Search<input class="input" id="pSearch" placeholder="Patient ID, name, phone, email, city, doctor…" value="${esc(st.search)}"></label>
       ${sel("gender", "Gender", meta.genders)}${sel("status", "Status", meta.statuses)}${sel("blood_group", "Blood group", meta.blood_groups)}
@@ -23,8 +27,8 @@ export async function render(root, args) {
       ${sel("city", "City", meta.cities.slice(0, 40))}${sel("state", "State", meta.states)}
       <label class="field">Registered from<input class="input" type="date" id="f_reg_from" value="${st.reg_from}"></label>
       <label class="field">to<input class="input" type="date" id="f_reg_to" value="${st.reg_to}"></label>
-      <label class="field">Primary doctor<select class="input" id="f_doctor" style="max-width:200px"><option value="">Any</option>${meta.doctors.map((d) => `<option value="${d.doctor_id}" ${d.doctor_id === st.doctor ? "selected" : ""}>${esc(d.doctor_name)}</option>`).join("")}</select></label>
-      ${sel("department", "Visited department", meta.departments)}
+      ${clinical && R === "admin" ? `<label class="field">Primary doctor<select class="input" id="f_doctor" style="max-width:200px"><option value="">Any</option>${meta.doctors.map((d) => `<option value="${d.doctor_id}" ${d.doctor_id === st.doctor ? "selected" : ""}>${esc(d.doctor_name)}</option>`).join("")}</select></label>` : ""}
+      ${clinical ? sel("department", "Visited department", meta.departments) : ""}
       <label class="field">&nbsp;<button class="btn ghost" id="pClear">Clear filters</button></label>
     </div><div id="pChips" style="padding:0 16px 10px"></div><div id="pTable"></div></div>`;
   function sel(k, label, opts) {
@@ -34,7 +38,7 @@ export async function render(root, args) {
     const tbl = $("#pTable", root);
     tbl.innerHTML = loading("Searching patients…");
     const params = Object.fromEntries(Object.entries(st).filter(([, v]) => v !== ""));
-    $("#pExport", root).href = "/api/patients/export" + qs(Object.fromEntries(FILTER_KEYS.filter((k) => st[k]).map((k) => [k, st[k]])));
+    if ($("#pExport", root)) $("#pExport", root).href = "/api/patients/export" + qs(Object.fromEntries(FILTER_KEYS.filter((k) => st[k]).map((k) => [k, st[k]])));
     $("#pChips", root).innerHTML = st.diagnosis ? `<span class="chip">Diagnosis code: ${esc(st.diagnosis)} <a href="#" id="xDx">✕</a></span>` : "";
     const x = $("#xDx", root); if (x) x.onclick = (e) => { e.preventDefault(); st.diagnosis = ""; st.page = 1; load(); };
     try {
@@ -45,10 +49,10 @@ export async function render(root, args) {
       tbl.append(table([
         { key: "user_id", label: "Patient ID", sortable: true, render: (p) => `<span class="mono">${esc(p.user_id)}</span>` },
         { key: "name", label: "Name", sortable: true, render: (p) => `<div style="display:flex;gap:8px;align-items:center"><div class="avatar" style="width:28px;height:28px;font-size:10px">${initials(p.name)}</div><b>${esc(p.name)}</b></div>` },
-        { key: "age", label: "Age", num: true, sortable: true }, { key: "gender", label: "Gender" }, { key: "blood_group", label: "Blood" },
+        { key: "age", label: "Age", num: true, sortable: true }, { key: "gender", label: "Gender" }, ...(clinical ? [{ key: "blood_group", label: "Blood" }] : []),
         { key: "phone_number", label: "Phone", render: (p) => `<span class="nowrap">${esc(p.phone_number)}</span>` }, { key: "city", label: "City", sortable: true },
         { key: "registration_date", label: "Registered", sortable: true, render: (p) => `<span class="nowrap">${fmtDate(p.registration_date)}</span>` },
-        { key: "patient_status", label: "Status", render: (p) => pill(p.patient_status) }, { key: "primary_doctor", label: "Primary doctor" },
+        { key: "patient_status", label: "Status", render: (p) => pill(p.patient_status) }, ...(clinical ? [{ key: "primary_doctor", label: "Primary doctor" }] : []),
         { key: "_a", label: "", render: () => `<span class="btn sm">View</span>` },
       ], r.rows, {
         onRow: (p) => navigate(`#/patients/${p.user_id}`), sort: { key: sortKey[st.sort], order: st.order },
@@ -68,18 +72,21 @@ export async function render(root, args) {
 }
 
 // ---------------------------------------------------------------- profile
-const PTABS = [["overview", "Overview"], ["history", "Medical History"], ["diagnoses", "Diagnoses"], ["prescriptions", "Prescriptions"], ["labs", "Lab Reports"],
+const PTABS = [["overview", "Overview"], ["portal", "Appointments & portal entries"], ["history", "Medical History"], ["diagnoses", "Diagnoses"], ["prescriptions", "Prescriptions"], ["labs", "Lab Reports"],
   ["admissions", "Admissions"], ["surgeries", "Surgeries"], ["imaging", "Imaging"], ["allergies", "Allergies"], ["vaccinations", "Vaccinations"],
   ["family", "Family History"], ["billing", "Billing & Insurance"], ["notes", "Clinical Notes"]];
 
 async function renderProfile(root, pid) {
   root.innerHTML = loading("Loading patient record…");
   let d;
-  try { d = await api.get(`/api/patients/${encodeURIComponent(pid)}`); } catch (e) { root.innerHTML = e.status === 404 ? emptyState(`Patient ${pid} was not found.`) : errorState(e); return; }
+  try { d = await api.get(`/api/patients/${encodeURIComponent(pid)}`); } catch (e) { root.innerHTML = e.status === 404 ? emptyState(`Patient ${pid} was not found.`) : e.status === 403 ? emptyState(e.message) : errorState(e); return; }
+  if (d.restricted) return basicProfile(root, d);
   const p = d.patient, s = d.stats;
   const kv = (k, v) => `<div class="kv"><div class="k">${k}</div><div class="v">${v || "–"}</div></div>`;
   root.innerHTML = `<div class="page-head"><div><a href="#/patients" class="small">${icon("back", 13)} All patients</a><h1 style="margin-top:4px">${esc(p.first_name)} ${esc(p.last_name)}</h1>
-      <div class="sub">${esc(p.user_id)} · ${pill(p.patient_status)} · Synthetic record - not real patient data and not clinical advice</div></div></div>
+      <div class="sub">${esc(p.user_id)} · ${pill(p.patient_status)} · Synthetic record - not real patient data and not clinical advice</div></div>
+      <div style="display:flex;gap:8px">${can("appointments.book") && role() !== "doctor" ? `<a class="btn" href="#/book?patient=${esc(p.user_id)}">${icon("calendar", 14)} Book appointment</a>` : ""}
+      ${can("patients.update_demographics") ? `<button class="btn" id="pEdit">${icon("edit", 14)} Edit patient</button>` : ""}</div></div>
     <div class="card"><div class="profile-head"><div class="avatar lg">${initials(p.first_name + " " + p.last_name)}</div><div class="meta">
       ${kv("Age", `${esc(p.age)} years${p.patient_status === "Deceased" ? " (at death)" : ""}`)}${kv("Date of birth", fmtDate(p.date_of_birth))}${kv("Gender", esc(p.gender))}
       ${kv("Blood group", esc(p.blood_group))}${kv("Phone", esc(p.phone_number))}${kv("Email", esc(p.email))}${kv("Address", `${esc(p.city)}, ${esc(p.state)} ${esc(p.postal_code)}`)}
@@ -93,8 +100,10 @@ async function renderProfile(root, pid) {
     <div class="card" style="padding:0 8px" id="ptabs"></div><div id="pbody" style="margin-top:14px"></div>`;
   const body = $("#pbody", root);
   $("#ptabs", root).append(tabs(PTABS, "overview", (k) => showTab(k)));
-  const showTab = (k) => (k === "overview" ? overview(body, d) : records(body, d, k));
+  const showTab = (k) => (k === "overview" ? overview(body, d) : k === "portal" ? portal(body, d) : records(body, d, k));
   showTab("overview");
+  const eb = $("#pEdit", root);
+  if (eb) eb.onclick = () => editPatient(p, () => renderProfile(root, pid));
 }
 
 async function overview(body, d) {
@@ -230,4 +239,67 @@ function showSummary(a) {
       ${sec("Condition at discharge", `${s.condition_at_discharge} (${s.discharge_disposition})`)}${sec("Discharge medications", s.discharge_medications.length ? s.discharge_medications : ["None"])}
       ${sec("Follow-up", s.follow_up_instructions + (s.follow_up_date ? ` · review on ${s.follow_up_date}` : ""))}<p class="small muted">${esc(s.record_note)}</p>` });
   });
+}
+
+// ---------------------------------------------------------------- portal data, restricted view, editing
+function apptTable(rows) {
+  return table([{ key: "appointment_id", label: "Appointment", render: (a) => `<span class="mono">${esc(a.appointment_id)}</span>` },
+    { key: "appt_date", label: "When", render: (a) => `${fmtDate(a.appt_date)} ${esc(a.appt_time)}` }, { key: "doctor_name", label: "Doctor", render: (a) => `${esc(a.doctor_name)}<div class="tiny muted">${esc(a.department || "")}</div>` },
+    { key: "reason", label: "Reason" }, { key: "status", label: "Status", render: (a) => pill(a.status) }], rows, { onRow: (a) => navigate(`#/appointments/${a.appointment_id}`), empty: "No portal appointments." });
+}
+
+function portal(body, d) {
+  body.innerHTML = `<div class="grid g2"><div class="card"><div class="card-head"><h2>Appointments</h2></div><div class="card-body" id="pa"></div></div>
+    <div class="card card-pad"><h2>Registration intake</h2><div id="pi" style="margin-top:8px"></div></div>
+    <div class="card card-pad span-all"><h2>Consultations recorded in the portal</h2><div id="pc" style="margin-top:8px"></div></div></div>`;
+  $("#pa", body).append(apptTable(d.appointments || []));
+  const it = d.intake;
+  $("#pi", body).innerHTML = it ? `<div class="small"><span class="reported-tag">${esc(it.label)}</span><div style="margin-top:6px">${it.address_line ? `Address: ${esc(it.address_line)}<br>` : ""}
+    ${Object.entries(it.reported).map(([k, v]) => `${esc(k.replace(/_/g, " "))}: <b>${esc(v || "–")}</b>`).join("<br>")}</div><div class="tiny muted" style="margin-top:6px">Registered ${esc(it.registered_at)} by ${esc(it.registered_by)} (${esc(it.source)})</div></div>`
+    : `<div class="small muted">Registered before the portal existed (no intake record).</div>`;
+  const pc = $("#pc", body);
+  if (d.portal_consultations?.length) d.portal_consultations.forEach((c) => pc.append(consultCard(c))); else pc.innerHTML = `<div class="small muted">No portal consultations yet.</div>`;
+}
+
+function basicProfile(root, d) {
+  const p = d.patient;
+  const kv = (k, v) => `<div class="kv"><div class="k">${k}</div><div class="v">${v || "–"}</div></div>`;
+  root.innerHTML = `<div class="page-head"><div><a href="#/patients" class="small">${icon("back", 13)} Patient search</a><h1 style="margin-top:4px">${esc(p.first_name)} ${esc(p.last_name)}</h1>
+      <div class="sub">${esc(p.user_id)} · ${pill(p.patient_status)}</div></div>
+      <div style="display:flex;gap:8px">${can("appointments.book") ? `<a class="btn primary" href="#/book?patient=${esc(p.user_id)}">${icon("calendar", 14)} Book appointment</a>` : ""}
+      ${can("patients.update_contact") ? `<button class="btn" id="pEdit">${icon("edit", 14)} Update contact details</button>` : ""}</div></div>
+    <div class="banner info"><span>${icon("shield", 16)}</span><div class="grow">${esc(d.note)}</div></div>
+    <div class="card"><div class="profile-head"><div class="avatar lg">${initials(p.first_name + " " + p.last_name)}</div><div class="meta">
+      ${kv("Age", `${esc(p.age)} years`)}${kv("Date of birth", fmtDate(p.date_of_birth))}${kv("Gender", esc(p.gender))}${kv("Phone", esc(p.phone_number))}${kv("Email", esc(p.email))}
+      ${kv("Address", `${esc(p.city)}, ${esc(p.state)} ${esc(p.postal_code)}`)}${kv("Emergency contact", esc(p.emergency_contact))}${kv("Preferred language", esc(p.preferred_language))}${kv("Registered", fmtDate(p.registration_date))}
+    </div></div></div>
+    <div class="card" style="margin-top:14px"><div class="card-head"><h2>Appointment history</h2></div><div class="card-body" id="pa"></div></div>`;
+  $("#pa", root).append(apptTable(d.appointments));
+  const eb = $("#pEdit", root);
+  if (eb) eb.onclick = () => editPatient(p, () => renderProfile(root, p.user_id));
+}
+
+async function editPatient(p, reload) {
+  const meta = await getMeta();
+  const full = can("patients.update_demographics");
+  const f = (k, l, attrs = "") => `<label class="field">${l}<input class="input" name="${k}" value="${esc(p[k] ?? "")}" ${attrs}></label>`;
+  const sel = (k, l, opts) => `<label class="field">${l}<select class="input" name="${k}"><option value="">—</option>${opts.map((o) => `<option ${o === p[k] ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
+  const m = openModal({ title: `Update ${p.first_name} ${p.last_name} (${p.user_id})`, wide: true, body: `<form id="pe" class="form-grid">
+    ${full ? f("first_name", "First name") + f("last_name", "Last name") + f("date_of_birth", "Date of birth", 'type="date"') + sel("gender", "Gender", meta.genders)
+      + sel("blood_group", "Blood group", meta.blood_groups_valid) + sel("marital_status", "Marital status", ["Single", "Married", "Widowed", "Divorced", "Not applicable (minor)"]) + f("occupation", "Occupation") : ""}
+    ${f("phone_number", "Mobile number")}${f("email", "Email")}${f("city", "City")}${f("state", "State")}${f("postal_code", "PIN code")}${f("emergency_contact", "Emergency contact")}${f("preferred_language", "Preferred language")}
+    ${full ? f("insurance_provider", "Insurance provider") + f("insurance_policy_id", "Insurance policy ID") : ""}
+    ${can("patients.manage_status") && p.patient_status !== "Deceased" ? `<label class="field">Patient status<select class="input" name="patient_status"><option ${p.patient_status === "Active" ? "selected" : ""}>Active</option><option ${p.patient_status === "Inactive" ? "selected" : ""}>Inactive</option></select></label>` : ""}
+    </form><div class="small muted" style="margin-top:8px">${full ? "Only changed fields are submitted." : "Reception staff can update contact details only; identity changes need the Super Admin."}</div>`,
+  foot: `<button class="btn" data-x>Close</button><button class="btn primary" id="peGo">Review changes</button>` });
+  $("#peGo", m.el).onclick = async () => {
+    const form = $("#pe", m.el);
+    const v = formData(form);
+    const changes = Object.fromEntries(Object.entries(v).filter(([k, val]) => String(p[k] ?? "") !== val));
+    if (!Object.keys(changes).length) { m.close(); return; }
+    const res = await api.put(`/api/patients/${p.user_id}`, changes).catch((e) => ({ ok: false, error: e.message }));
+    markErrors(form, res);
+    if (res.ok) { m.close(); proposeFlow(Promise.resolve(res), { title: "Confirm patient update", onDone: reload }); }
+    else if (res.errors?._) markErrors(form, { errors: {} }), alert(res.errors._);
+  };
 }

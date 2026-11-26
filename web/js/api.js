@@ -1,11 +1,8 @@
-// Thin fetch wrapper. Write calls carry the same-origin header the server requires (+ optional admin token).
-const MUTATION_HEADERS = () => {
-  const h = { "Content-Type": "application/json", "X-Requested-With": "aarogya-dashboard" };
-  try { const t = sessionStorage.getItem("as.adminToken"); if (t) h["X-Admin-Token"] = t; } catch {}
-  return h;
-};
+// Thin fetch wrapper. The session is an HttpOnly cookie; write calls carry the same-origin header the server requires.
+const MUTATION_HEADERS = () => ({ "Content-Type": "application/json", "X-Requested-With": "aarogya-dashboard" });
 
 async function handle(r) {
+  if (r.status === 401 && !r.url.includes("/api/auth/")) window.dispatchEvent(new Event("as:signed-out"));
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
     try { const j = await r.json(); msg = j.detail || j.error || msg; } catch {}
@@ -22,7 +19,7 @@ export const qs = (params) => {
 };
 
 export const api = {
-  get: (url, params) => fetch(url + qs(params)).then(handle),
+  get: (url, params) => fetch(url + qs(params), { credentials: "same-origin" }).then(handle),
   post: (url, body) => fetch(url, { method: "POST", headers: MUTATION_HEADERS(), body: JSON.stringify(body || {}) }).then(handle),
   put: (url, body) => fetch(url, { method: "PUT", headers: MUTATION_HEADERS(), body: JSON.stringify(body || {}) }).then(handle),
   del: (url, params) => fetch(url + qs(params), { method: "DELETE", headers: MUTATION_HEADERS() }).then(handle),

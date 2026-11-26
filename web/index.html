@@ -10,16 +10,17 @@
   <script>try { const t = localStorage.getItem("as.theme"); if (t && t !== "system") document.documentElement.dataset.theme = t; } catch {}</script>
 </head>
 <body>
-<div class="app" id="app">
+<div id="auth" class="hidden"></div>
+<div class="app hidden" id="app">
   <header class="topbar">
     <button class="iconbtn" id="navToggle" aria-label="Toggle navigation" data-icon="menu"></button>
-    <a class="brand" href="#/dashboard" style="text-decoration:none;color:inherit">
+    <a class="brand" href="#/" style="text-decoration:none;color:inherit">
       <div class="logo" aria-hidden="true">आ</div>
       <div class="txt"><div class="name">Aarogya Saathi</div><div class="sub">Aranya Multispeciality Hospital</div></div>
     </a>
     <div class="search" id="globalSearch">
       <span class="ico" data-icon="search"></span>
-      <input id="searchInput" placeholder="Search patients (ID, name, phone) or doctors…" autocomplete="off" aria-label="Global search" />
+      <input id="searchInput" placeholder="Search patients (ID, name, phone)…" autocomplete="off" aria-label="Global search" />
       <div class="dropdown hidden" id="searchResults" role="listbox"></div>
     </div>
     <div class="top-right">
@@ -27,21 +28,15 @@
       <span class="chip" id="todayChip"></span>
       <div style="position:relative">
         <button class="iconbtn" id="notifBtn" aria-label="Notifications" data-icon="bell"></button>
-        <div class="dropdown hidden" id="notifList" style="left:auto;right:0;width:340px"></div>
+        <div class="dropdown hidden" id="notifList" style="left:auto;right:0;width:360px"></div>
       </div>
-      <div class="profile"><div class="avatar">HS</div><div class="who small"><div style="font-weight:600">Hospital staff</div><div class="muted tiny">Demo user</div></div></div>
+      <div class="profile" id="profileBtn" tabindex="0" aria-label="Account menu">
+        <div class="avatar" id="meAvatar">?</div><div class="who small"><div style="font-weight:600" id="meName"></div><div class="muted tiny" id="meRole"></div></div>
+        <div class="menu hidden" id="profileMenu"></div>
+      </div>
     </div>
   </header>
-  <nav class="sidebar" id="sidebar">
-    <a class="nav" href="#/dashboard" data-route="dashboard"><span data-icon="dashboard"></span><span class="lbl">Dashboard</span></a>
-    <a class="nav" href="#/patients" data-route="patients"><span data-icon="users"></span><span class="lbl">Patients</span></a>
-    <a class="nav" href="#/doctors" data-route="doctors"><span data-icon="stethoscope"></span><span class="lbl">Doctors</span></a>
-    <a class="nav" href="#/analytics" data-route="analytics"><span data-icon="chart"></span><span class="lbl">Analytics</span></a>
-    <a class="nav" href="#/operations" data-route="operations"><span data-icon="building"></span><span class="lbl">Hospital Operations</span></a>
-    <a class="nav" href="#/assistant" data-route="assistant"><span data-icon="bot"></span><span class="lbl">AI Assistant</span></a>
-    <a class="nav" href="#/settings" data-route="settings"><span data-icon="settings"></span><span class="lbl">Settings</span></a>
-    <div class="side-foot">Synthetic dataset · 10,000 patients · 2006–2026. Not real patient data.</div>
-  </nav>
+  <nav class="sidebar" id="sidebar"></nav>
   <main class="main" id="main"></main>
 </div>
 <div class="toasts" id="toasts"></div>

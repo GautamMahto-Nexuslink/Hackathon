@@ -4,7 +4,10 @@ Usage:  uv run python scripts/verify_analytics.py          (uses an in-process t
 """
 from __future__ import annotations
 
+import hashlib
+import secrets
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -27,6 +30,25 @@ def main() -> int:
     rx, claims, docs = rd("medications", usecols=["prescription_id", "user_id"]), rd("insurance_claims"), rd("doctors")
     checks = []
     with TestClient(app) as c:
+        from server import auth, store
+        store.init()
+        auth.seed()
+        admin = store.row("SELECT user_id FROM users WHERE role='admin' AND status='active' ORDER BY user_id LIMIT 1")
+        token = secrets.token_urlsafe(32)          # short-lived internal session for this read-only check (no password needed)
+        now = time.time()
+        store.execute("INSERT INTO sessions VALUES (?,?,?,?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), admin["user_id"], now, now, now + 600,
+                                                                     "verify_analytics", "script"))
+        c.cookies.set(auth.COOKIE, token)
+        try:
+            checks += run_checks(c, rd, pi, mh, adm, srg, mort, labs, bill, rx, claims, docs)
+        finally:
+            store.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
+    return report(checks)
+
+
+def run_checks(c, rd, pi, mh, adm, srg, mort, labs, bill, rx, claims, docs) -> list:
+    checks = []
+    if True:
         d = c.get("/api/dashboard/overview").json()
         card = {x["key"]: x["value"] for x in d["cards"]}
         checks += [("Total patients", card["patients"], len(pi)), ("Active", card["active"], (pi.patient_status == "Active").sum()),
@@ -80,6 +102,10 @@ def main() -> int:
         checks.append(("Rejected claims", cl.get("Rejected", 0), (claims.claim_status == "Rejected").sum()))
         pts = c.get("/api/patients", params={"gender": "Female", "min_age": 60, "status": "Active", "page_size": 1}).json()
         checks.append(("Patients: female, 60+, active", pts["total"], ((pi.gender == "Female") & (a >= 60) & (pi.patient_status == "Active")).sum()))
+    return checks
+
+
+def report(checks: list) -> int:
     bad = 0
     for name, got, exp in checks:
         ok = int(got) == int(exp)

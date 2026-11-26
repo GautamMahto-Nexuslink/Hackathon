@@ -6,3 +6,5 @@ data/.cache/
 data/hospital.db
 data/hospital.building
 data/app_state.db
+data/*.db-journal
+data/app_state.db-*

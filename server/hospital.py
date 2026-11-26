@@ -233,7 +233,7 @@ def _patient(pid: str) -> dict | None:
 
 
 def _not_found(raw) -> dict:
-    return {"error": f"No patient found for '{raw}'. Patient IDs look like PAT000123 (10,000 patients: PAT000001-PAT010000). "
+    return {"error": f"No patient found for '{raw}'. Patient IDs look like PAT000123 (PAT000001 onwards). "
                      "Use find_patients to search by name."}
 
 
@@ -294,8 +294,11 @@ def hospital_overview(year: str | None = None, condition: str | None = None) -> 
 
 
 def find_patients(name: str | None = None, city: str | None = None, condition: str | None = None, status: str | None = None,
-                  min_age: int | None = None, max_age: int | None = None, limit: int = 8) -> dict:
+                  min_age: int | None = None, max_age: int | None = None, limit: int = 8, _scope: tuple[str, list] | None = None) -> dict:
     where, args = [], []
+    if _scope:                       # role scope (doctor: authorised patients only); never settable by the model
+        where.append(_scope[0])
+        args += list(_scope[1])
     if name:
         for part in name.strip().split()[:2]:
             where.append("(p.first_name LIKE ? OR p.last_name LIKE ?)")
@@ -349,9 +352,30 @@ def patient_summary(patient_id: str) -> dict:
         "currently_active_conditions": active,
         "other_past_illnesses": [f"{c['diagnosis']} ({c['first_recorded'][:4]})" for c in conds if c["type"] != "Chronic"][-10:],
         "current_medications": [f"{m['medication_name']} {m['strength']}, {m['frequency']} - for {m['reason_for_prescription']}" for m in meds],
-        "allergies": [f"{a['allergen']} ({a['reaction']}, {a['severity']}, {a['current_status']})" for a in allergies] or ["No known allergies"],
+        "allergies": [f"{a['allergen']} ({a['reaction']}, {a['severity']}, {a['current_status']})" for a in allergies] or ["No allergy in the verified records"],
         "death": death[0] if death else None,
+        **_portal_extras(pid),
     }
+
+
+def _portal_extras(pid: str) -> dict:
+    """Patient-reported intake (unverified) and portal consultations / appointments recorded after the dataset was generated."""
+    from . import store
+    out: dict[str, Any] = {}
+    it = store.row("SELECT reported, registered_at FROM patient_intake WHERE patient_id=?", (pid,))
+    if it:
+        rep = {k: v for k, v in json.loads(it["reported"] or "{}").items() if v}
+        if rep:
+            out["patient_reported_at_registration_UNVERIFIED"] = rep
+    cons = store.rows("SELECT created_at, diagnoses, prescriptions FROM consultations WHERE patient_id=? ORDER BY created_at DESC LIMIT 5", (pid,))
+    if cons:
+        out["portal_consultations"] = [{"date": c["created_at"][:10], "diagnoses": [d["name"] for d in json.loads(c["diagnoses"] or "[]")],
+                                        "prescriptions": [m["medication_name"] for m in json.loads(c["prescriptions"] or "[]")]} for c in cons]
+    ap = store.rows("SELECT appointment_id, appt_date, appt_time, doctor_name, status FROM appointments WHERE patient_id=? AND appt_date >= date('now','localtime') "
+                    "AND status IN ('Pending Confirmation','Confirmed') ORDER BY appt_date LIMIT 3", (pid,))
+    if ap:
+        out["upcoming_appointments"] = ap
+    return out
 
 
 SECTIONS = ["visits", "diagnoses", "medications", "labs", "surgeries", "admissions", "allergies", "family_history", "vaccinations", "imaging",
@@ -730,15 +754,15 @@ _FUNCS = {"hospital_overview": hospital_overview, "find_patients": find_patients
           "vaccination_stats": vaccination_stats, "department_info": department_info, "run_sql": run_sql}
 
 
-def _doctor_tool(name: str, args: dict, session_id: str) -> dict:
+def _doctor_tool(name: str, args: dict, session_id: str, user: dict | None = None) -> dict:
     from . import doctor_admin as da
     if name == "propose_add_doctor":
-        res = da.propose_add(args, origin="chatbot", session_id=session_id)
+        res = da.propose_add(args, origin="chatbot", session_id=session_id, user=user)
     elif name == "propose_update_doctor":
         ref = args.pop("doctor", "")
-        res = da.propose_update(ref, args, origin="chatbot", session_id=session_id)
+        res = da.propose_update(ref, args, origin="chatbot", session_id=session_id, user=user)
     else:
-        res = da.propose_remove(args.get("doctor", ""), mode=args.get("mode") or "auto", origin="chatbot", session_id=session_id)
+        res = da.propose_remove(args.get("doctor", ""), mode=args.get("mode") or "auto", origin="chatbot", session_id=session_id, user=user)
     if res.get("ok"):
         res["instructions"] = ("A confirmation card is now on the user's screen. Summarise it in one or two sentences and ask them to click Confirm or Cancel. "
                                "Do NOT say it is done; it only happens after the click.")
@@ -765,14 +789,59 @@ def _analytics_tool(args: dict) -> dict:
             "source": f"server/analytics.py:{section} over data/hospital.db (built from data/knowledge CSVs)"}
 
 
-def run(name: str, args: dict, session_id: str = "") -> dict:
+DOCTOR_TOOLS = {"patient_summary", "patient_details", "find_patients", "doctor_lookup", "hospital_policy", "department_info", "my_schedule"}
+MY_SCHEDULE = {"name": "my_schedule", "description": "The signed-in doctor's own appointments (portal bookings) for a date or date range, with patient, time, "
+                                                    "reason and status. Defaults to today.",
+               "parameters": {"type": O, "properties": {"date_from": _p(S, "YYYY-MM-DD (default today)."), "date_to": _p(S, "YYYY-MM-DD (default = date_from)."),
+                                                        "status": _p(S, "Optional status filter, e.g. Confirmed, Patient Arrived, Completed.")}}}
+
+
+def declarations_for(user: dict | None) -> list[dict]:
+    """Tools offered to the model depend on the signed-in role (the server enforces the same rules again in run())."""
+    if user and user.get("role") == "doctor":
+        return [d for d in DECLARATIONS if d["name"] in DOCTOR_TOOLS] + [MY_SCHEDULE]
+    return DECLARATIONS
+
+
+def _my_schedule(user: dict, date_from: str | None = None, date_to: str | None = None, status: str | None = None) -> dict:
+    from datetime import date as _d
+    from . import store
+    f = date_from or _d.today().isoformat()
+    t = date_to or f
+    w, a = ["doctor_id=?", "appt_date BETWEEN ? AND ?"], [user.get("doctor_id") or "-", f, t]
+    if status:
+        w.append("status=?")
+        a.append(status)
+    rows = store.rows(f"""SELECT appointment_id, patient_id, patient_name, appt_date, appt_time, appointment_type, reason, status FROM appointments
+                          WHERE {' AND '.join(w)} ORDER BY appt_date, appt_time""", a)
+    return {"doctor_id": user.get("doctor_id"), "from": f, "to": t, "count": len(rows), "appointments": rows[:40]}
+
+
+def run(name: str, args: dict, session_id: str = "", user: dict | None = None) -> dict:
     st = status()
     if not st["ready"]:
         return {"error": st["error"] or "The hospital database is still being prepared (about 1 minute on first start). Please ask again shortly."}
-    args = {k: v for k, v in (args or {}).items() if v not in (None, "")}
+    args = {k: v for k, v in (args or {}).items() if v not in (None, "") and not str(k).startswith("_")}
+    role = (user or {}).get("role", "admin")
     try:
+        if role == "doctor":
+            from . import access
+            if name not in DOCTOR_TOOLS:
+                return {"error": "This tool is not available to doctor accounts. Doctors can look up their own patients, schedule, doctors and policies."}
+            if name == "my_schedule":
+                return _my_schedule(user, **args)
+            if name in ("patient_summary", "patient_details"):
+                pid = norm_pid(args.get("patient_id"))
+                if not pid or not access.can_view_clinical(user, pid):
+                    from . import store
+                    store.audit("patient.view_clinical", "denied", {"via": "assistant", "patient_id": pid}, user=user, domain="security", target_id=pid or "")
+                    return {"error": f"Access denied: {pid or args.get('patient_id')} is not one of your patients (no treating relationship or appointment)."}
+            if name == "find_patients":
+                return find_patients(**args, _scope=access.doctor_clause(user.get("doctor_id") or "-", "p"))
+        elif role != "admin":
+            return {"error": "The hospital data assistant is not available for this role."}
         if name in ("propose_add_doctor", "propose_update_doctor", "propose_remove_doctor"):
-            return _doctor_tool(name, args, session_id)
+            return _doctor_tool(name, args, session_id, user)
         if name == "hospital_analytics":
             return _analytics_tool(args)
         return _FUNCS[name](**args)

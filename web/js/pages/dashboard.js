@@ -24,6 +24,20 @@ export async function render(root) {
   }).join("");
   const drill = (kind, key, label) => (kind === "reg_year" ? null : drillModal(kind, key, label, {}));
   root.append(h(`<div class="kpis">${cards}</div>`));
+  // live portal activity (appointments, approvals, reassignments) - separate from the historical dataset above
+  Promise.all([api.get("/api/appointments/stats"), api.get("/api/users").catch(() => null)]).then(([s, u]) => {
+    const pend = u ? u.items.filter((x) => x.status === "pending_approval").length : 0;
+    const staff = u ? u.items.filter((x) => x.role === "receptionist" && x.status === "active").length : 0;
+    const sec = h(`<div><div class="section-title"><h2>Today in the portal</h2><a href="#/appointments">All appointments →</a></div><div class="kpis">
+      ${kpiCard({ label: "Appointments today", value: num(s.today), icon: "calendar", sub: `${num(s.arrived_today)} arrived · ${num(s.today_waiting)} waiting` })}
+      ${kpiCard({ label: "Upcoming appointments", value: num(s.upcoming), icon: "clock", tone: "teal", sub: `${num(s.pending_confirmation)} pending confirmation` })}
+      ${kpiCard({ label: "Need reassignment", value: num(s.needs_review), icon: "alert", tone: s.needs_review ? "bad" : "ok", sub: "Doctor on leave / unavailable" })}
+      ${kpiCard({ label: "Doctor approvals waiting", value: num(pend), icon: "shield", tone: pend ? "warn" : "ok", sub: `${num(staff)} active receptionists` })}
+      ${kpiCard({ label: "Portal appointments (all time)", value: num(s.total), icon: "list", sub: `${num(s.completed)} completed · ${num(s.cancelled)} cancelled · ${num(s.no_show)} no-show` })}</div></div>`);
+    sec.querySelectorAll(".kpi")[2].onclick = () => navigate("#/appointments?flag=1");
+    sec.querySelectorAll(".kpi")[3].onclick = () => navigate("#/users");
+    root.querySelector(".kpis").after(sec);
+  }).catch(() => {});
 
   root.append(h(`<div class="section-title"><h2>Patient statistics</h2><a href="#/analytics/demographics">Open demographics analytics →</a></div>`));
   const pg = h(`<div class="grid g3"></div>`);
